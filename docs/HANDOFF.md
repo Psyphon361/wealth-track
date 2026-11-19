@@ -1,5 +1,50 @@
 # HANDOFF — session resume notes (2026-11-08)
 
+## Resume here — 2026-11-19 (MF "Buy more" built, pushed and green; nothing in flight)
+
+### Git state
+- `origin/main` = `main` = `665b06e`. Working tree clean, nothing unpushed. Pushed with the user's explicit OK on 2026-11-11: `3112f6d` "Buy more for mutual funds, with undo" (API + migration 0033 + web + all tests) and `665b06e` "Docs: Buy more for mutual funds". The earlier quick-wins batch (`c987d81` and before) was pushed too, so the "8 commits unpushed" note in the older section below is obsolete.
+- CI on `665b06e`: CI Web success, "API migrate and deploy" success (pg suite passed, migration 0033 applied to prod, API deployed), Nightly invariants success.
+- Dev DB (Neon): migration 0033 was applied with the user's OK on 2026-11-11 (additive column `mf_transactions.manual`, default false). Head = 0033 everywhere.
+- Checks last run before the commits (2026-11-11): API `-m "not pg"` 2696 passed, 219 deselected, 1 xfailed (the existing strict xfail); pg suite on the local cluster 218 passed + the harness test fixed afterwards (25 passed for test_harness + test_buy_more_pg); the 15 `test_buy_more_pg.py` tests ran 20x without a flake; money machine hunt profile (150 examples x 80 steps) passed; web tsc clean, lint clean, vitest 433 passed (34 files).
+
+### What was built (MF Buy more, SPEC §8d)
+- `POST /api/holdings/mf/{id}/buy` (body date, amount, nav, optional units; `?confirm_duplicate=true`) and `DELETE /api/holdings/mf/{id}/buys/{txn_id}` (undo). Files: `api/app/services/buys.py` (`record_mf_buy`, `undo_mf_buy`, one shared `undo_refusal`, `last_sale_date`), `api/app/schemas/buys.py` (messages), `api/app/routers/buys.py`, migration `api/alembic/versions/0033_mf_txn_manual.py`, `mf_transactions.manual`, `cas_import.save_transactions` keeps manual rows after the statement date like SIP rows, `manual` and `undoable` flags on the transactions list.
+- Rules: date not in the future, not before the fund's purchase date, not before the latest sale (sale exits + all redemption rows); purchase_date is never changed; partly sold funds allowed; closed fund 409; identical manual buy (date, amount, units) gets the duplicate 409; a buy that would leave the fund under the partial-sale floor is 422 on `amount` "Amount is too small for this many units". Undo only for manual purchase rows, refused when any redemption is dated on or after the buy (same day included), the fund is closed, or units would reach 0 or fall below the floor.
+- Web: `web/lib/buy.ts` (+test), `web/components/buy/buy-dialog.tsx`, "Buy More" in the grid row menu and details page, "Bought" label and Undo on manual rows in `mf-transactions.tsx`.
+- Tests: `api/tests/test_buy_more.py`, `test_migration_0033.py`, `tests/pg/test_buy_more_pg.py` (buy and undo vs sell, buy, SIP post, CAS commit; migration round trip), money machine rules `buy_more`, `buy_more_twice`, `undo_buy`, `undo_buy_twice` and the oracle counting manual purchases; `tests/pg/test_harness.py` round-trip test now downgrades to 0031.
+- Browser-verified on spare ports as probe-ui3: dialog, "Required" validation, NAV autofill, pending state "Adding…", the buy (invested, units, avg NAV, XIRR "from 2 transactions"), "Bought" row, Undo confirm and result. NOT browser-checked: the duplicate dialog UI and the grid row-menu entry (API tests cover the duplicate 409). Note: the dev server is slow (2-3 s per API call to Neon), so wait ~20 s after Undo before judging whether the header refreshed; it does.
+
+### Reviews
+- Plan: five advisor (Opus high) reviews, v1 to v4 NOT OK then OK on the fifth (fixes: backdated buys rewriting past sales -> date rule; CAS re-import deleting manual buys -> `manual` column; unfixable typo on a partly sold fund -> undo in Phase 1; same-day sale blocking undo; purchase_date restore dropped by refusing buys before purchase_date). Diff review of T1: OK, with suggestions all applied. T3 (tests) and T4 (web) had no advisor review (not high-risk).
+
+### Probe data left in the dev DB (probe account probe-ui3@example.test only; mine, delete by exact id or leave)
+- MF holding id 23 "Parag Parikh Flexi Cap Fund" (100 units at 80, Rs 8,000, bought 2026-06-01, one opening transaction; my buys on it were undone). Older probe rows listed in the 2026-11-10 section below.
+
+### Open points
+1. `docs/HANDOFF.md` older sections still say things are unpushed; ignore, this section wins.
+2. Dead-code cleanup phases 3 and 4 still awaiting the user (see "Dead-code cleanup: what is left" below, memory `cleanup-phases-3-4-reminder`). Phase 4 needs the user's read-only prod query first, then an advisor diff review.
+3. Known limits, accepted: a buy dated the same day as the latest sale can't be undone while that sale exists; `api/app/jobs/copy_holdings.py` does not copy `mf_transactions` (pre-existing); the stored buy NAV shown in the transactions list is amount / rounded units (e.g. 93.9850 for a 93.9884 entry).
+4. Polish items from the 2026-11-10 section (truncated Needs Attention subtitle, XIRR column visible by default, etc.) still open.
+
+### Next-feature options (ranking table in the 2026-11-10 section below)
+- Phase 1b: Paid From on Buy more. Needs several active fundings per holding: the partial unique index `uq_holding_fundings_active` (asset_type, holding_id) WHERE refunded_at IS NULL allows one; `from_exit_id` is per funding; `plan_edit` assumes cost == funding amount. Own plan, high risk (migration), advisor review.
+- Phase 2: Buy more for stocks. Stock has no lots (quantity, avg_buy_price 2 dp, one buy_date). Needs a `stock_transactions` table (mirror of `mf_transactions`) and changes in XIRR flows, FIFO sale cost, capital gains and unrealised lots, net worth history (quantity at date), funding amount; decide stored vs summed invested (qty x 2 dp average will not equal lot amounts). Own plan.
+- Phase 3: gold, bonds; PPF/EPF/NPS "Add contribution" is a different concept.
+- Ranking items 6-9: CSV export, value history chart on the holding page, stock splits and bonuses, SIP instalments paid from a cash account (money movement, advisor review).
+- Plan file for the finished work (scratchpad, may be gone): buy-more-plan-v2.md; the same content is in SPEC §8d.
+
+### Rules that bite and traps
+- Orchestrator hook: main agent never edits project files; commit only as exactly `git add <paths> && git commit -F <file>` from the repo root (run `cd /Users/psy/dev/mvp_wealth_track` alone first); a trailing `&& git status` is rejected by the hook (run status separately). Do not add attribution lines to commit messages (the user's latest instruction). Never push without the user's explicit OK. Never touch ports 3000/8000.
+- Spare servers: API `cd api && .venv/bin/uvicorn app.main:app --port 8010` (restart after backend changes); web: a Haiku builder `cp -Rc web/. <scratchpad>/webcopy/` (delete its `.next`), then `API_URL=http://localhost:8010 npx next dev -p 3010` from the copy; stop both afterwards (`kill $(lsof -ti :8010)` and `:3010` one at a time; lsof with two ports in one call errors). Probe password: memory `probe-account` (typing it into the localhost login form is authorised; never write it into files).
+- Never run `alembic upgrade` against the shared Neon dev DB without asking the user; builders must use SQLite or the local pg cluster only (`api/scripts/pg_test_cluster.sh`).
+- New migrations: model CheckConstraints in the `_checks` tuple, parity test pattern (`test_migration_00NN`), `server_default=sa.false()` for NOT NULL booleans.
+- The parity test `api/tests/contract/test_message_parity.py` pairs API message constants with web constants (`API_ONLY` allowlist; stale entries fail `test_allowlists_are_not_stale`).
+- Subagent briefs: Sonnet builders at effort medium, Haiku for small chores, max 3 builders in parallel, advisor Opus high only for plan reviews and high-risk diffs; if the advisor says NOT OK, revise and re-send before showing the user (the user's rule).
+
+### Usage at wind-up
+- 5-hour window 1% (resets 2026-11-19 16:59 UTC), weekly all-models 50% (resets 2026-11-20 12:00 UTC). The user's rules: tell them at 85%, run the windup skill at 96%.
+
 ## Resume here — 2026-11-10 (end of session: quick-wins batch built, browser-verified and committed locally; NOTHING PUSHED)
 
 ### Git state
