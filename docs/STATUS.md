@@ -133,6 +133,7 @@ Verified only via API/curl or build: RD/bond/MF save through the UI, per-field v
 
 ## Next
 
+- Commercialization: see docs/launch/CHECKLIST.md (launch checklist) and docs/launch/STRATEGY.md.
 - Buy more, remaining (MF Buy more with undo is built, uncommitted at the time of writing; SPEC §8d):
   - Paid From on Buy more: needs several fundings per holding (the partial unique index `uq_holding_fundings_active` allows one active funding).
   - Buy more for stocks: needs a `stock_transactions` table and changes to XIRR, FIFO sale cost and lots in capital gains and unrealised, net worth history and the funding amount. `avg_buy_price` is 2 dp, so decide whether invested is stored or summed from the lots.
