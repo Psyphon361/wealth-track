@@ -1,5 +1,47 @@
 # HANDOFF — session resume notes (2026-11-08)
 
+## Resume here — 2026-11-20 (commercialization planning done; launch docs committed locally, NOT pushed; no code in flight)
+
+### Git state
+- Local `main` is 1 commit ahead of origin: `4a9c28e` "Docs: commercialization strategy, launch checklist and five research reports" (docs only: docs/launch/*, one line in docs/STATUS.md). Working tree clean. Push only with the user's explicit OK. Everything older is pushed and CI was green.
+- No code was changed this session. No builders or advisors are running.
+
+### What happened
+The user plans to commercialize the app: register a firm with a generic name (TBD), one domain with a subdomain per product plus a homepage, launch free and open for real-user feedback, later add a paywall. Decisions are in `docs/launch/STRATEGY.md`; the master checklist is `docs/launch/CHECKLIST.md` (44 tick-boxes, sections A to H); memory `commercialization-plan` has the summary.
+- Early adopters: everyone signing up before a public-launch date (the user will set it) keeps every feature existing at that date free; planned `users.grandfathered_at` flag; heavy analytics are the later paid tier; new subscription features after the cutoff are paid for everyone.
+- Wording rule: AI, tax-loss-harvesting and MF-overlap features are insights, never "buy/sell X" (SEBI investment-adviser risk). A CA or lawyer must check the line.
+- A social-media agent is wanted (drafts Instagram and Twitter/X posts; guardrails: no return promises, no buy/sell language, disclaimers). Create `.claude/agents/social-media.md` once the product name and tone are decided. A flatmate friend runs the accounts; another friend does marketing.
+- The user said to forget dead-code cleanup phases 3 and 4 for now (parked; still listed in the checklist, section H).
+
+### Research reports (all in docs/launch/, written by research subagents from web research, not legal advice)
+1. `data-sources-licenses.md` (Opus agent, at the user's explicit request): libraries are safe (no GPL/AGPL). HIGH risk for public or commercial use: NSE (terms ban automated collection; EOD licence about INR 1,00,000 a year per medium, from a search snippet), BSE bhavcopy (terms 403, redistribution licence), AMFI (personal, non-commercial only; mfapi.in and the Nifty 50 benchmark depend on it), IBJA (subscribe to the official API). MEDIUM: NSDL bond list, DICGC list (terms unreachable), "Nifty 50" name. Not verified: NSE and BSE terms pages seen only as snippets.
+2. `legal-pages.md`: must-have before public launch: Privacy Policy, Terms, Disclaimer, Grievance/Contact, deletion page; pricing/refund pages before payments. DPDP Rules 2025 main duties start about May 2027; comply from launch. Repo gaps: invite-only signup (ALLOWED_EMAILS), no signup consent checkbox, no self-serve account deletion, no data export, no purge of `login_attempts`. 18-item DPDP product checklist and 13 lawyer questions inside. Legal citations come from law-firm summaries; the Act PDF was not readable.
+3. `vercel-neon-limits.md`: Vercel Hobby is personal/non-commercial only, so Pro (about $20 per seat per month) is needed before a company-run public launch (taken from the Vercel terms page). Neon Free (100 CU-hours a month, 1 GB, 6-hour restore) is for the soft launch only. The 4.5 MB request-body limit is close to our 4 MB CAS cap. Neon has no Mumbai region (Singapore is nearest). Cost estimates: $40-50 a month at 100 users, $60-135 at 1,000, $200-450 at 10,000 (estimates, not measurements).
+4. `feedback-button-design.md`: build in-house; migration 0034 (`feedback` table); "Send Feedback" item in `web/components/user-menu.tsx`; form with type Select, message 10-2000 chars, optional reply email; owner-only `/admin/feedback` gated by OWNER_EMAIL; phase 1 tasks T1-T5, phase 2 T6-T9. Six open questions for the user are at the end of the file.
+5. `usage-analytics.md`: v1 first-party `usage_events` table plus one same-origin beacon route and server-side events; Sentry free tier and an uptime pinger; PostHog Cloud EU only later; pseudonymous id, allowlisted properties, 10-rule never-send list, 13-month retention; 4 v1 tasks; eight open questions. Trap: it also assumes migration 0034, so whichever of feedback and analytics is built second must use 0035 (head is still 0033 in the repo).
+
+### Reviews
+- No advisor review was needed or done this session (docs and research only). Owed later: the advisor must review the plan for each build task below before showing it to the user, and diffs for migrations and auth work (password reset, account deletion).
+
+### Open questions for the user
+- Public-launch date (early-adopter cutoff), exact paid-tier feature list, firm name and domain.
+- The open-question lists at the end of feedback-button-design.md and usage-analytics.md and legal-pages.md.
+- Whether to contact AMFI, NSE, BSE and IBJA about licences, and who talks to a CA or lawyer.
+
+### Ordered next steps
+1. Ask the user whether to push `4a9c28e` (git push only on an explicit yes).
+2. Plan **Password reset** (priority 1, parked since 2026-10-31; see memory `backlog-2026-10-31`). The main agent writes the plan (numbered tasks: goal, files, acceptance, dependencies), the advisor (Opus high) reviews it because it is auth, then the user approves. It needs: email sending (no mail provider exists yet; decide one), reset tokens (single-use, hashed, short expiry), rate limits, API messages mirrored in the web with the parity test, a web forgot/reset flow, tests (`cd api && .venv/bin/python -m pytest -q -m "not pg"`, pg tests via scripts/pg_test_cluster.sh), and a browser click-through on spare ports as probe-ui3.
+3. Then the other section C items of the checklist in this order: open signup with email verification and rate limits, consent checkbox, account deletion and export, `login_attempts` purge, feedback v1, analytics v1, `grandfathered_at`.
+4. In parallel, owner-side work that is not code: licence outreach, lawyer questions, firm name.
+
+### Rules that bite
+- Orchestrator hook: the main agent never edits project files; commit only as exactly `git add <paths> && git commit -F <message-file>` from the repo root (run `cd /Users/psy/dev/mvp_wealth_track` alone first), message file outside the project, no attribution lines. Never push without the user's OK. Never touch ports 3000/8000. Never run alembic against the Neon dev DB without asking.
+- Builders: Sonnet at effort medium (Haiku for small chores), max 3 builders in parallel; research agents are not builders. Opus only for the advisor (high), except the one data-licence research run the user explicitly asked for.
+- Subagent file writes into docs/ work (the hook only blocks shell edits by builders).
+
+### Usage at wind-up
+- 5-hour window 1%, resets 2026-11-20 13:30 UTC; weekly all-models 53%, resets 2026-11-20 12:00 UTC. The user's rules: tell them at 85%, run the windup skill at 96%.
+
 ## Resume here — 2026-11-19 (MF "Buy more" built, pushed and green; nothing in flight)
 
 ### Git state
