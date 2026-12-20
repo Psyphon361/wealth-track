@@ -16,10 +16,28 @@ class Settings(BaseSettings):
     owner_email: str | None = None
     google_client_id: str | None = None
     google_client_secret: str | None = None
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    email_from: str | None = None
+    web_base_url: str | None = None
+    email_backend: str = "smtp"
+
+    @field_validator("smtp_port", mode="before")
+    @classmethod
+    def empty_smtp_port_is_default(cls, value: object) -> object:
+        return 587 if value is None or (isinstance(value, str) and not value.strip()) else value
+
+    @field_validator("email_backend")
+    @classmethod
+    def normalise_email_backend(cls, value: str) -> str:
+        return value.strip().lower() or "smtp"
 
     @field_validator(
         "api_key", "cron_secret", "jwt_secret", "owner_email",
         "google_client_id", "google_client_secret",
+        "smtp_host", "smtp_user", "smtp_password", "email_from", "web_base_url",
     )  # fmt: skip
     @classmethod
     def empty_api_key_is_none(cls, value: str | None) -> str | None:

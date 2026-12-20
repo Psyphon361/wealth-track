@@ -33,6 +33,14 @@ API_ONLY = {
     "BUY_UNDO_REFUSED_MESSAGE": "409 text depends on stored totals; the API sends it",
     "BUY_UNDO_REFUSED_DESCRIPTION": "409 text depends on stored totals; the API sends it",
     "BUY_NOT_MF_MESSAGE": "404 text the API sends; the web renders it",
+    "FORGOT_SENT_MESSAGE": "web side in T3",
+    "FORGOT_SENT_DESCRIPTION": "web side in T3",
+    "RESET_DONE_MESSAGE": "web side in T3",
+    "RESET_DONE_DESCRIPTION": "web side in T3",
+    "RESET_BAD_TOKEN_MESSAGE": "web side in T3",
+    "RESET_BAD_TOKEN_DESCRIPTION": "web side in T3",
+    "RESET_UNAVAILABLE_MESSAGE": "web side in T3",
+    "RESET_UNAVAILABLE_DESCRIPTION": "web side in T3",
 }
 # Templated / computed API messages (f-strings, concatenations, calls) cannot be compared verbatim.
 API_TEMPLATED_ALLOWLIST: dict[str, str] = {}
