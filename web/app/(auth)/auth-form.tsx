@@ -181,6 +181,13 @@ export function AuthForm({
             {errors.password ? (
               <p className="text-xs text-destructive">{errors.password}</p>
             ) : null}
+            {isLogin ? (
+              <p className="text-right text-xs text-muted-foreground">
+                <Link href="/forgot-password" className="underline underline-offset-2">
+                  Forgot password?
+                </Link>
+              </p>
+            ) : null}
           </div>
           {shown?.message ? (
             <div role="alert" className="space-y-0.5 text-xs text-destructive">

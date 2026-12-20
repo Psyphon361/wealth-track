@@ -30,11 +30,18 @@ export function proxy(request: NextRequest) {
   }
   if (pathname === "/") return NextResponse.next();
 
+  // A reset link must open whether or not this browser is signed in.
+  if (pathname === "/reset-password" || pathname.startsWith("/reset-password/")) {
+    return NextResponse.next();
+  }
+
   const isAuthPage =
     pathname === "/login" ||
     pathname.startsWith("/login/") ||
     pathname === "/signup" ||
-    pathname.startsWith("/signup/");
+    pathname.startsWith("/signup/") ||
+    pathname === "/forgot-password" ||
+    pathname.startsWith("/forgot-password/");
   if (isAuthPage) {
     if (hasRefresh) return NextResponse.redirect(new URL("/dashboard", request.url));
     return NextResponse.next();
