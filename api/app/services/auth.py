@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models.login_attempt import LoginAttempt
+from app.models.password_reset_token import PasswordResetToken
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
 
@@ -27,6 +28,7 @@ RATE_LIMIT_WINDOW = timedelta(minutes=15)
 PASSWORD_MIN = 10
 PASSWORD_MAX = 128
 EMAIL_MAX = 320
+INVALID_EMAIL = "Enter a valid email address"
 
 JWT_ALGORITHM = "HS256"
 
@@ -119,6 +121,7 @@ def create_access_token(user: User, now: datetime | None = None) -> tuple[str, d
         "typ": "access",
         "iat": int(issued.timestamp()),
         "exp": int(expires.timestamp()),
+        "pwc": password_version(user),
     }
     return jwt.encode(claims, _secret(), algorithm=JWT_ALGORITHM), expires
 
@@ -137,6 +140,17 @@ def decode_access_token(token: str) -> dict | None:
     if claims.get("typ") != "access":
         return None
     return claims
+
+
+def password_version(user: User) -> int:
+    """The user's last password change in microseconds since the epoch; 0 if never changed.
+
+    Carried in access tokens as `pwc`: a token is only good while it still matches.
+    """
+    changed = user.password_changed_at
+    if changed is None:
+        return 0
+    return (_aware(changed) - datetime(1970, 1, 1, tzinfo=UTC)) // timedelta(microseconds=1)
 
 
 # --- refresh tokens -------------------------------------------------------------------------
@@ -178,12 +192,19 @@ def rotate_refresh(
     session: Session, token: str, now: datetime | None = None
 ) -> tuple[User, TokenPair] | None:
     """Exchange a refresh token for a new pair; None means the token is invalid."""
-    moment = now or _now()
-    row = session.scalar(select(RefreshToken).where(RefreshToken.token_hash == _hash_token(token)))
-    if row is None or row.revoked_at is not None or _aware(row.expires_at) <= moment:
+    lookup = select(RefreshToken).where(RefreshToken.token_hash == _hash_token(token))
+    row = session.scalar(lookup)
+    if row is None:
         return None
-    user = session.get(User, row.user_id)
+    user = lock_user(session, row.user_id)
     if user is None or not user.is_active:
+        session.rollback()
+        return None
+    # Read the token again under the lock: a password reset may have revoked it meanwhile.
+    row = session.scalar(lookup.execution_options(populate_existing=True))
+    moment = now or _now()
+    if row is None or row.revoked_at is not None or _aware(row.expires_at) <= moment:
+        session.rollback()
         return None
     if row.replaced_at is not None:
         if moment - _aware(row.replaced_at) > REFRESH_REUSE_GRACE:
@@ -233,3 +254,36 @@ def record_attempt(
 
 def get_user_by_email(session: Session, email: str) -> User | None:
     return session.scalar(select(User).where(User.email == email))
+
+
+def lock_user(session: Session, user_id: int) -> User | None:
+    """Lock the user row until the transaction ends and return it freshly read.
+
+    Lock order everywhere: the user row first, then its token rows.
+    """
+    return session.scalar(
+        select(User)
+        .where(User.id == user_id)
+        .with_for_update(of=User, key_share=True)  # FOR NO KEY UPDATE
+        .execution_options(populate_existing=True)
+    )
+
+
+def set_new_password(session: Session, user: User, password: str, now: datetime) -> None:
+    """Set the password, end every session and spend unused reset links. Never commits.
+
+    The caller holds the lock from lock_user and takes `now` after getting it.
+    """
+    user.password_hash = hash_password(password)
+    user.password_changed_at = now
+    # Includes rotated rows (replaced_at set), so the reuse grace can't mint a new pair.
+    session.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    session.execute(
+        update(PasswordResetToken)
+        .where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None))
+        .values(used_at=now)
+    )

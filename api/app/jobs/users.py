@@ -3,6 +3,7 @@
 import argparse
 import getpass
 import sys
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 
@@ -45,7 +46,12 @@ def set_password(email: str) -> None:
         user = auth.get_user_by_email(session, email)
         if user is None:
             sys.exit(f"No user {email}")
-        user.password_hash = auth.hash_password(_prompt_password())
+        # Prompt first, so the row lock is never held while waiting for input.
+        password = _prompt_password()
+        user = auth.lock_user(session, user.id)
+        if user is None:
+            sys.exit(f"No user {email}")
+        auth.set_new_password(session, user, password, datetime.now(UTC))
         session.commit()
     print(f"Password updated for {email}")
 

@@ -122,6 +122,7 @@ def auth_engine():
 
     from app.db import Base
     from app.models.login_attempt import LoginAttempt
+    from app.models.password_reset_token import PasswordResetToken
     from app.models.refresh_token import RefreshToken
     from app.models.user import User
 
@@ -129,7 +130,13 @@ def auth_engine():
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
     Base.metadata.create_all(
-        engine, tables=[User.__table__, RefreshToken.__table__, LoginAttempt.__table__]
+        engine,
+        tables=[
+            User.__table__,
+            RefreshToken.__table__,
+            LoginAttempt.__table__,
+            PasswordResetToken.__table__,
+        ],
     )
     yield engine
     engine.dispose()

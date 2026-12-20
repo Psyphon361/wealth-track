@@ -20,6 +20,7 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User:
     except (KeyError, ValueError):
         raise HTTPException(status_code=401, detail="Unauthorized") from None
     user = db.get(User, user_id)
-    if user is None or not user.is_active:
+    # A token without the claim counts as 0, so it stays valid until the first password change.
+    if user is None or not user.is_active or claims.get("pwc", 0) != auth.password_version(user):
         raise HTTPException(status_code=401, detail="Unauthorized")
     return user

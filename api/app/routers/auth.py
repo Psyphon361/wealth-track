@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, field_validator
 from pydantic_core import PydanticCustomError
 from sqlalchemy.exc import IntegrityError
@@ -11,18 +11,28 @@ from app.db import get_db
 from app.deps import current_user
 from app.models.user import User
 from app.schemas.messages import Outcome
-from app.services import auth, google_auth
+from app.schemas.password_reset import (
+    FORGOT_SENT_DESCRIPTION,
+    FORGOT_SENT_MESSAGE,
+    RESET_BAD_TOKEN_DESCRIPTION,
+    RESET_BAD_TOKEN_MESSAGE,
+    RESET_DONE_DESCRIPTION,
+    RESET_DONE_MESSAGE,
+    RESET_UNAVAILABLE_DESCRIPTION,
+    RESET_UNAVAILABLE_MESSAGE,
+    ForgotPasswordIn,
+    ResetPasswordIn,
+)
+from app.services import auth, email, google_auth, password_reset
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-INVALID_EMAIL = "Enter a valid email address"
-
 
 def _email(value: str) -> str:
-    email = auth.normalise_email(value)
-    if not auth.is_valid_email(email):
-        raise PydanticCustomError("invalid_email", INVALID_EMAIL)
-    return email
+    address = auth.normalise_email(value)
+    if not auth.is_valid_email(address):
+        raise PydanticCustomError("invalid_email", auth.INVALID_EMAIL)
+    return address
 
 
 def clean_name(value: str) -> str:
@@ -184,20 +194,66 @@ def signup(body: SignupIn, db: Session = Depends(get_db)) -> TokenOut:
 def login(body: LoginIn, db: Session = Depends(get_db)) -> TokenOut:
     if auth.is_rate_limited(db, body.email):
         raise _error(429, "Too many attempts", "Wait 15 minutes and try again.")
+    refused = _error(401, "Incorrect email or password", "Check your details and try again.")
     user = auth.get_user_by_email(db, body.email)
+    verified_hash = None
     if user is None:
         auth.verify_unknown_user(body.password)
         ok = False
     else:
-        ok = auth.verify_password(user.password_hash, body.password) and user.is_active
+        # Kept as a string: the locking read below refreshes this same object.
+        verified_hash = user.password_hash
+        ok = auth.verify_password(verified_hash, body.password) and user.is_active
     auth.record_attempt(db, body.email, ok)
     if not ok or user is None:
-        raise _error(401, "Incorrect email or password", "Check your details and try again.")
+        raise refused
+    # Check again under the user lock: a password reset may have run since the first check.
+    # Nothing commits until issue_token_pair, so the lock is held until the tokens exist.
+    user = auth.lock_user(db, user.id)
+    if not (
+        user is not None
+        and user.is_active
+        and (
+            user.password_hash == verified_hash
+            or auth.verify_password(user.password_hash, body.password)
+        )
+    ):
+        db.rollback()
+        auth.record_attempt(db, body.email, False)
+        raise refused
     if user.password_hash and auth.needs_rehash(user.password_hash):
         user.password_hash = auth.hash_password(body.password)
     user.last_login_at = datetime.now(UTC)
-    db.commit()
     return _token_out(user, auth.issue_token_pair(db, user))
+
+
+def _require_email() -> None:
+    if not email.is_configured():
+        raise _error(503, RESET_UNAVAILABLE_MESSAGE, RESET_UNAVAILABLE_DESCRIPTION)
+
+
+@router.post("/forgot-password", response_model=Outcome)
+def forgot_password(
+    body: ForgotPasswordIn, background: BackgroundTasks, db: Session = Depends(get_db)
+) -> Outcome:
+    _require_email()
+    mail = password_reset.create_reset(db, body.email)
+    if mail is not None:
+        background.add_task(password_reset.send_reset_link, mail.to, mail.link)
+    # The same answer whether or not the account exists or a limit was hit.
+    return Outcome(message=FORGOT_SENT_MESSAGE, description=FORGOT_SENT_DESCRIPTION)
+
+
+@router.post("/reset-password", response_model=Outcome)
+def reset_password(
+    body: ResetPasswordIn, background: BackgroundTasks, db: Session = Depends(get_db)
+) -> Outcome:
+    _require_email()
+    address = password_reset.reset_password(db, body.token, body.password)
+    if address is None:
+        raise _error(400, RESET_BAD_TOKEN_MESSAGE, RESET_BAD_TOKEN_DESCRIPTION)
+    background.add_task(password_reset.send_changed_notice, address)
+    return Outcome(message=RESET_DONE_MESSAGE, description=RESET_DONE_DESCRIPTION)
 
 
 @router.post("/google", response_model=TokenOut)

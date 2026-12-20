@@ -15,6 +15,7 @@ RESET_BAD_TOKEN_MESSAGE = "This reset link is invalid or has expired"
 RESET_BAD_TOKEN_DESCRIPTION = "Request a new one."
 RESET_UNAVAILABLE_MESSAGE = "Password reset isn't available"
 RESET_UNAVAILABLE_DESCRIPTION = "Try again later."
+TOKEN_MAX = 200
 
 
 class ForgotPasswordIn(BaseModel):
@@ -23,12 +24,9 @@ class ForgotPasswordIn(BaseModel):
     @field_validator("email")
     @classmethod
     def check_email(cls, value: str) -> str:
-        # Imported here: routers/auth.py will import this module (T2), so top level would be circular.
-        from app.routers.auth import INVALID_EMAIL
-
         email = auth.normalise_email(value)
         if not auth.is_valid_email(email):
-            raise PydanticCustomError("invalid_email", INVALID_EMAIL)
+            raise PydanticCustomError("invalid_email", auth.INVALID_EMAIL)
         return email
 
 
@@ -41,6 +39,8 @@ class ResetPasswordIn(BaseModel):
     def check_token(cls, value: str) -> str:
         if not value:
             raise PydanticCustomError("required", "Required")
+        if len(value) > TOKEN_MAX:
+            raise PydanticCustomError("invalid_token", RESET_BAD_TOKEN_MESSAGE)
         return value
 
     @field_validator("password")
