@@ -458,9 +458,10 @@ Users sign in with email and password. Every holding belongs to one user.
 
 ### Data (migration 0010)
 
-- **`users`** (model `api/app/models/user.py`): id, email (unique, lower-cased, ≤ 320), password_hash (argon2id; NULL = no password set yet), google_sub (unique, nullable; migration 0012; Google's stable user id), full_name (nullable, up to 80 characters; migration 0031), is_active, last_login_at, created_at, updated_at.
+- **`users`** (model `api/app/models/user.py`): id, email (unique, lower-cased, ≤ 320), password_hash (argon2id; NULL = no password set yet), google_sub (unique, nullable; migration 0012; Google's stable user id), full_name (nullable, up to 80 characters; migration 0031), password_changed_at (nullable; set by a password reset or `set-password`; migration 0034), is_active, last_login_at, created_at, updated_at.
 - **`refresh_tokens`** (`refresh_token.py`): id, user_id (FK, ON DELETE CASCADE), family_id (shared by every token rotated from one sign-in), token_hash (SHA-256; the raw token is never stored), expires_at, revoked_at, replaced_at, created_at.
 - **`login_attempts`** (`login_attempt.py`): id, email, attempted_at, succeeded. Feeds the rate limit.
+- **`password_reset_tokens`** (`password_reset_token.py`, migration 0034): id, user_id (FK, ON DELETE CASCADE), token_hash (SHA-256; the raw token is never stored), expires_at, used_at, created_at. Rows older than 24 hours are deleted when a new link is requested.
 - **Holdings:** `fixed_deposits`, `recurring_deposits`, `stocks`, `bonds`, `mutual_funds`, `gold_holdings`, `cash_holdings`, `pf_holdings`, `other_holdings` each have `user_id` (NOT NULL, FK → users, ON DELETE CASCADE).
 - Master tables (`mf_master`, `mf_nav_latest`, `mf_nav_history`, `stock_master`, `bond_master`, `gold_rate_latest`, `gold_rate_history`) stay global, with no `user_id`.
 
@@ -484,7 +485,7 @@ Users sign in with email and password. Every holding belongs to one user.
 
 ### Tokens and limits
 
-- **Access token:** JWT, HS256 signed with `JWT_SECRET`, valid 15 minutes. Claims: `sub` (user id), `email`, `typ: access`, `iat`, `exp`. Checked on every request; an inactive user gets 401.
+- **Access token:** JWT, HS256 signed with `JWT_SECRET`, valid 15 minutes. Claims: `sub` (user id), `email`, `typ: access`, `iat`, `exp`, `pwc` (password version, see "Password reset"). Checked on every request; an inactive user gets 401, and so does a token whose `pwc` no longer matches the user's password. A token without `pwc` counts as 0, so it stays valid until the first password change.
 - **Refresh token:** opaque random string, valid 30 days, stored hashed. Every use rotates it. Reusing a rotated token within 60 s returns a fresh pair (covers parallel requests). Reusing it after 60 s revokes the whole family (assumed theft) and returns 401. Unknown, expired, revoked or inactive → 401.
 - **Rate limit:** 5 failed logins for one email within 15 minutes → 429 for that email. Successful logins do not count. Google sign-ins are not counted at all.
 - **Passwords:** argon2id. Sign-up requires 10–128 characters (rule A2 in §2).
@@ -508,13 +509,31 @@ Users sign in with email and password. Every holding belongs to one user.
 | 403 | Sign-ups are invite-only | This email isn't on the invite list. | New Google email not in `ALLOWED_EMAILS` (same text as email sign-up) |
 | 401 | Incorrect email or password | Check your details and try again. | Deactivated account (same text as email sign-in) |
 
+### Password reset
+
+Code: `api/app/routers/auth.py`, `api/app/services/password_reset.py`, `api/app/services/email.py`, `api/app/schemas/password_reset.py` (messages); web `web/app/(auth)/forgot-password*`, `web/app/(auth)/reset-password*`.
+
+- **`POST /auth/forgot-password` `{email}`** → 200 `{message: "Check your email", description: "If an account exists for that address, we've sent a reset link. It expires in 30 minutes."}`. The same answer whether or not the account exists, is active, or a limit was hit. A malformed email → 422 "Enter a valid email address". The mail is sent after the response.
+- **`POST /auth/reset-password` `{token, password}`** → 200 `{message: "Password updated", description: "Log in with your new password."}`. A link that is unknown, expired, used or belongs to a deactivated account → 400 "This reset link is invalid or has expired" / "Request a new one.". A token longer than 200 characters → 422 with the same message. The password follows the sign-up rules (422 "Password must be at least 10 characters" / "Password must be at most 128 characters"). A reset does not sign the user in.
+- **Not configured:** both endpoints → 503 "Password reset isn't available" / "Try again later." when `email.is_configured()` is false: `WEB_BASE_URL` unset, `EMAIL_BACKEND` `smtp` without `SMTP_HOST` or `EMAIL_FROM`, a non-https `WEB_BASE_URL` on Vercel, or the `console` backend on Vercel. `EMAIL_BACKEND=console` prints the mail to the server log (local only).
+- **Token:** 32 random bytes, URL-safe. Only the SHA-256 hash is stored. Valid 30 minutes and single use. The mail link is `<WEB_BASE_URL>/reset-password#token=<token>`: the token sits in the URL fragment, so it is not sent in the page request. The page reads it and removes it from the address bar.
+- **Limits** (per account): 3 links per hour and 5 per 24 hours. Over a limit the endpoint gives the same 200 answer and sends no mail. A 100-per-24-hours cap applies across all accounts; it is a soft cap, because the count is not serialised between users (the lock is per user).
+- **What a reset does** (`auth.set_new_password`, one transaction): sets the new password (argon2id) and `password_changed_at`; revokes every refresh token of the account, rotated ones included; spends every unused link of the account; deletes the account's failed login attempts, which lifts the 15-minute login lockout. Access tokens end at once because their `pwc` claim no longer matches. Then a notice mail "Your password was changed" goes to the address. The mail is sent by SMTP from `EMAIL_FROM`; a mail failure is logged by class name only and never fails the request.
+- **Lock order:** the user row first (`auth.lock_user`, `FOR NO KEY UPDATE`), then the token rows. `rotate_refresh` and login take the same user lock; login checks the password again under it, so a reset and a refresh or login cannot interleave.
+- **Web:** `/forgot-password` (field "Email", button "Send reset link", pending "Sending…"; linked from the login page as "Forgot password?"). `/reset-password` reads the token from the fragment, then shows the new-password form with the sign-up rules and shows the API message on success. Both pages are public: `proxy.ts` lets `/reset-password` through with or without a session; `/forgot-password` redirects to `/dashboard` when signed in, as `/login` does.
+- **Known limits:**
+  - Response time can reveal whether an account exists (a known address does database work and queues a mail). Accepted while sign-up is invite-only; fix it with open sign-up (AGENTS and `docs/launch/CHECKLIST.md`, section C).
+  - A Google sign-in already in flight when a reset runs is not affected: it issues its tokens after the reset, so they stay valid.
+  - The CLI `set-password` ends sessions and reset links like a reset, but does not clear the login lockout.
+  - A refresh running at the same moment as a logout can still mint a new token.
+
 ### Web
 
 - Cookies `wt_access` (15 min) and `wt_refresh` (30 days): httpOnly, SameSite=Lax, path `/`, Secure in production. Set by the login and signup server actions (`web/app/actions/auth.ts`) from the API response; the browser never reads the tokens.
-- `web/proxy.ts`: pages without `wt_refresh` redirect to `/login?next=<path>`. `/login` and `/signup` with a `wt_refresh` cookie redirect to `/`. `/api/*` without `wt_refresh` returns 401 "Not logged in".
+- `web/proxy.ts`: pages without `wt_refresh` redirect to `/login?next=<path>`. `/login`, `/signup` and `/forgot-password` with a `wt_refresh` cookie redirect to `/dashboard`. `/api/*` without `wt_refresh` returns 401 "Not logged in".
 - `web/app/api/[...path]/route.ts`: sends `Authorization: Bearer` from `wt_access`. It refreshes proactively when the access token is missing, unreadable or expires within 30 s, and otherwise refreshes once on an upstream 401 and retries. Refreshed cookies go on the response. If refresh fails, it returns 401 "Not authorised" and clears both cookies. It also maps `GET /api/me` and `PATCH /api/me` to `/api/auth/me` (other methods on it are 404).
 - The browser cannot call `/api/auth/*` directly: the route handler returns 404 for it (auth goes through the server actions only).
-- `/login` and `/signup` are the only auth pages. `next` is honoured only for same-origin relative paths. Log out (account menu in the top bar) revokes the refresh family and clears both cookies, then goes to `/login`.
+- `/login`, `/signup`, `/forgot-password` and `/reset-password` are the only auth pages. `next` is honoured only for same-origin relative paths. Log out (account menu in the top bar) revokes the refresh family and clears both cookies, then goes to `/login`.
 - The login and sign-up password fields have a show/hide (eye) toggle.
 - Sign-up has an optional "Full Name (Optional)" field (`app/(auth)/auth-form.tsx`), checked with the name rules above when filled; the signup action sends `full_name` only when it is not blank, and shows an API 422 on that field.
 - Account menu (`components/user-menu.tsx`): the avatar shows the initials (SPEC §5), the header shows the name over the email (or "Signed in as <email>" without a name), and "Edit Name" opens the Your Name dialog (`components/edit-name-dialog.tsx`): a "Full Name" field with the shared rules inline, a pending state while saving, `PATCH /api/me` through `apiPatch` (`lib/api.ts`), the toast text from the API response, and the menu updates with the saved name.

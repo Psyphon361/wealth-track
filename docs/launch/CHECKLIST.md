@@ -27,18 +27,19 @@ Tick a box by changing `[ ]` to `[x]`. Strategy and decisions: [STRATEGY.md](STR
 - [ ] Region decision: Neon has no Mumbai region; if moving, move API and DB together (Singapore)
 
 ## C. Launch hardening (build)
-- [ ] **1. Password reset** (priority 1; currently parked)
+- [x] **1. Password reset** (built and committed locally; prod env vars and push pending, see DEPLOY §4)
 - [ ] Open signup: replace the ALLOWED_EMAILS invite list, add email verification, rate limits on signup and login
 - [ ] Signup consent checkbox and age gate (DPDP)
 - [ ] Self-serve account deletion (only an admin CLI `deactivate` exists today)
 - [ ] Data export for the user
 - [ ] Purge old `login_attempts` rows (no purge exists)
 - [ ] Legal pages: privacy policy, terms, disclaimer, grievance/contact page, deletion page; pricing, refund and cancellation before payments. See [legal-pages.md](legal-pages.md) (18-item DPDP product checklist inside)
-- [ ] Feedback button and page, v1 tasks T1-T5 (migration 0034). See [feedback-button-design.md](feedback-button-design.md)
-- [ ] Usage analytics v1: first-party `usage_events` table plus beacon, 4 tasks (migration number 0035 if feedback goes first). See [usage-analytics.md](usage-analytics.md)
+- [ ] Feedback button and page, v1 tasks T1-T5 (migration 0035). See [feedback-button-design.md](feedback-button-design.md)
+- [ ] Usage analytics v1: first-party `usage_events` table plus beacon, 4 tasks (migration number 0036 if feedback goes first). See [usage-analytics.md](usage-analytics.md)
 - [ ] Error monitoring (Sentry free tier) and an uptime pinger
 - [ ] `grandfathered_at` flag on users (early-adopter marker)
 - [ ] Database backups and a tested restore
+- [ ] Upgrade Next.js (16.4.3 reports a security vulnerability)
 
 ## D. Research (done 2026-11-19)
 - [x] Data sources and licences: docs/launch/data-sources-licenses.md

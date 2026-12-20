@@ -148,7 +148,7 @@ Verified only via API/curl or build: RD/bond/MF save through the UI, per-field v
 ## Next (auth)
 
 - Auth step 2 is built and verified with a real Google OAuth client (2026-10-31).
-- Auth step 3: password reset and email verification (needs an email provider; not chosen yet).
+- Auth step 3: password reset is built (migration 0034, SPEC §7) but not pushed. Prod needs the mail variables in the API project (DEPLOY §4: `WEB_BASE_URL`, `SMTP_*`, `EMAIL_FROM`) before reset works there. Email verification is still open.
 
 ## Next (backlog the user asked to keep)
 

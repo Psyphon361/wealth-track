@@ -46,6 +46,11 @@ DATABASE_URL='<production direct connection string>' .venv/bin/alembic current
    - `ALLOWED_EMAILS` = comma-separated emails allowed to sign up (invite list), e.g. `you@example.com`.
    - `CRON_SECRET` = a new value from `openssl rand -hex 32` (bearer token for the daily AMFI cron).
    - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` = from the Google client (section 5b). Without them the Google button says "isn't configured".
+   - Password reset mail (SPEC §7). Leave `EMAIL_BACKEND` unset in production (it then defaults to `smtp`).
+     - `WEB_BASE_URL` = the web app's https address, no trailing slash, e.g. `https://wealth-track-nu.vercel.app`. Reset links point here.
+     - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`.
+     - Gmail option: a dedicated Gmail account with 2-step verification on, and an app password for it (Google Account → Security → App passwords). `SMTP_HOST` = `smtp.gmail.com`, `SMTP_PORT` = `587`, `SMTP_USER` = that address, `SMTP_PASSWORD` = the app password, `EMAIL_FROM` = that address.
+     - If these are unset, the reset endpoints answer 503 "Password reset isn't available".
 4. Deploy. The function region is pinned to `iad1` by `api/vercel.json` (next to Neon us-east).
 5. Check (replace with your API URL):
 
