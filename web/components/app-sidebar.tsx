@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Briefcase, ChartPie,LayoutDashboard, Trash2, Wallet } from "lucide-react";
+import { ChartPie, LayoutDashboard, Trash2, Wallet } from "lucide-react";
+import { PortfolioSidebarNav } from "@/components/portfolio/portfolio-sidebar-nav";
 import {
   Sidebar,
   SidebarContent,
@@ -14,12 +15,6 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
-
-const NAV = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/portfolio", label: "Portfolio", icon: Briefcase },
-  { href: "/analytics", label: "Analytics", icon: ChartPie },
-];
 
 export function AppSidebar() {
   const pathname = usePathname();
@@ -41,22 +36,29 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {NAV.map((item) => {
-                const active = pathname.startsWith(item.href);
-                return (
-                  <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton
-                      isActive={active}
-                      tooltip={item.label}
-                      className="text-[13.5px]"
-                      render={<Link href={item.href} />}
-                    >
-                      <item.icon />
-                      <span>{item.label}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={pathname.startsWith("/dashboard")}
+                  tooltip="Dashboard"
+                  className="text-[13.5px]"
+                  render={<Link href="/dashboard" />}
+                >
+                  <LayoutDashboard />
+                  <span>Dashboard</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <PortfolioSidebarNav />
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={pathname.startsWith("/analytics")}
+                  tooltip="Analytics"
+                  className="text-[13.5px]"
+                  render={<Link href="/analytics" />}
+                >
+                  <ChartPie />
+                  <span>Analytics</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

@@ -3,6 +3,7 @@
 import { Fragment } from "react";
 import { usePathname } from "next/navigation";
 import { AddMenu } from "@/components/add-menu";
+import { AssetSwitcher } from "@/components/portfolio/asset-switcher";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -16,8 +17,9 @@ import { GlobalSearch } from "@/components/search/global-search";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserMenu } from "@/components/user-menu";
 import { Separator } from "@/components/ui/separator";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { ASSET_SLUGS, getAssetEntry } from "@/lib/asset-catalog";
+import { activeAssetFromPath, isPortfolioGridPath } from "@/lib/portfolio-nav";
 import { ASSET_TYPE_LABELS, type AssetType } from "@/lib/types";
 
 type Crumb = { label: string; href?: string; pending?: boolean };
@@ -56,6 +58,9 @@ function getCrumbs(pathname: string, detailLabel: string | null): Crumb[] {
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const { state, isMobile } = useSidebar();
+  const showSwitcher = (isMobile || state === "collapsed") && isPortfolioGridPath(pathname);
+  const activeAsset = activeAssetFromPath(pathname);
   const detailLabel = useBreadcrumbLabelValue();
   const crumbs = getCrumbs(pathname, detailLabel);
   return (
@@ -73,6 +78,8 @@ export function SiteHeader() {
                   {last || !crumb.href ? (
                     crumb.pending ? (
                       <Skeleton className="h-4 w-24" />
+                    ) : last && showSwitcher && activeAsset ? (
+                      <AssetSwitcher active={activeAsset} />
                     ) : (
                       <BreadcrumbPage
                         className="block min-w-0 max-w-[40vw] truncate"
