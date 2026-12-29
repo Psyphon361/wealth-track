@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { KeyRound, LogOut, Pencil } from "lucide-react";
+import { ChevronDown, KeyRound, LogOut, Pencil } from "lucide-react";
 import { logout } from "@/app/actions/auth";
 import { EditNameDialog } from "@/components/edit-name-dialog";
 import { PasskeysDialog } from "@/components/passkeys-dialog";
@@ -46,7 +46,7 @@ export function UserMenu() {
     return (
       <div
         aria-hidden
-        className="size-8 shrink-0 rounded-lg border border-border bg-muted"
+        className="h-8 w-12 shrink-0 rounded-lg border border-border bg-muted/60 animate-pulse motion-reduce:animate-none md:w-32"
       />
     );
   }
@@ -59,35 +59,74 @@ export function UserMenu() {
           <Button
             aria-label="Account menu"
             variant="secondary"
-            className="size-8 shrink-0 rounded-lg border border-border p-0 text-xs font-semibold text-foreground hover:bg-accent"
+            className="group/user-menu h-8 max-w-[220px] shrink-0 gap-2 rounded-lg border border-border bg-card/80 pl-1 pr-2 text-[13px] font-medium text-foreground hover:bg-accent data-popup-open:border-primary/45"
           />
         }
       >
-        {initials(fullName, email)}
+        <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/15 text-[11px] font-semibold text-primary">
+          {initials(fullName, email)}
+        </span>
+        {fullName ? (
+          <span className="hidden min-w-0 truncate md:inline">{fullName}</span>
+        ) : null}
+        <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-popup-open/user-menu:rotate-180" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-0 max-w-64">
+      <DropdownMenuContent
+        align="end"
+        sideOffset={6}
+        className="w-(--anchor-width) min-w-44 rounded-xl p-1"
+      >
         <DropdownMenuGroup>
-          {fullName ? (
-            <DropdownMenuLabel className="flex flex-col gap-0.5" title={email}>
-              <span className="truncate font-medium text-foreground">{fullName}</span>
-              <span className="truncate font-normal text-muted-foreground">{email}</span>
-            </DropdownMenuLabel>
-          ) : (
-            <DropdownMenuLabel className="truncate font-normal" title={email}>
-              Signed in as {email}
-            </DropdownMenuLabel>
-          )}
+          <DropdownMenuLabel className="flex flex-col gap-0.5 px-2 py-1.5">
+            {fullName ? (
+              <>
+                <span
+                  className="truncate text-[13px] font-medium text-foreground"
+                  title={fullName}
+                >
+                  {fullName}
+                </span>
+                <span
+                  className="truncate text-xs font-normal text-muted-foreground"
+                  title={email}
+                >
+                  {email}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70">
+                  Account
+                </span>
+                <span
+                  className="truncate text-xs font-normal text-muted-foreground"
+                  title={email}
+                >
+                  {email}
+                </span>
+              </>
+            )}
+          </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => setEditing(true)}>
-          <Pencil />
+        <DropdownMenuItem
+          className="px-2 py-1.5 text-[13px]"
+          onClick={() => setEditing(true)}
+        >
+          <Pencil className="text-muted-foreground" />
           Edit Name
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setPasskeys(true)}>
-          <KeyRound />
+        <DropdownMenuItem
+          className="px-2 py-1.5 text-[13px]"
+          onClick={() => setPasskeys(true)}
+        >
+          <KeyRound className="text-muted-foreground" />
           Passkeys
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem
+          variant="destructive"
+          className="px-2 py-1.5 text-[13px]"
           onClick={() => {
             clearSearchData();
             invalidateNetWorth();

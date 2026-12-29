@@ -96,7 +96,7 @@ export function AddMenu() {
           }
         >
           <Plus aria-hidden />
-          <span className="hidden sm:inline">Add Asset</span>
+          <span className="hidden sm:inline">Add</span>
           <kbd
             aria-hidden
             className="hidden shrink-0 rounded border border-primary-foreground/30 bg-primary-foreground/15 px-1 font-sans text-[11px] leading-4 sm:inline"
