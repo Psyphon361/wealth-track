@@ -12,6 +12,7 @@ from app.main import app
 from app.models.login_attempt import LoginAttempt
 from app.models.user import User
 from app.services import google_auth
+from tests.auth_helpers import create_user
 
 CLIENT_ID = "test-client-id.apps.googleusercontent.com"
 EMAIL = "invited@example.com"
@@ -85,16 +86,14 @@ def test_same_sub_signs_in_again(client, auth_engine, monkeypatch):
     assert len(users(auth_engine)) == 1
 
 
-def test_existing_password_user_is_linked(client, auth_engine, monkeypatch):
-    signup = client.post("/api/auth/signup", json={"email": EMAIL, "password": "a-long-password"})
-    assert signup.status_code == 201
+def test_existing_user_is_linked(client, auth_engine, monkeypatch):
+    with sessionmaker(bind=auth_engine, expire_on_commit=False)() as session:
+        existing = create_user(session, EMAIL, password_hash="unused-old-hash")
     make_token(monkeypatch)
     response = post(client)
     assert response.status_code == 200
-    assert response.json()["user"]["id"] == signup.json()["user"]["id"]
+    assert response.json()["user"]["id"] == existing.id
     assert users(auth_engine)[0].google_sub == "google-sub-1"
-    login = client.post("/api/auth/login", json={"email": EMAIL, "password": "a-long-password"})
-    assert login.status_code == 200
     assert post(client).status_code == 200
 
 
@@ -128,7 +127,7 @@ def test_bad_token_claims(client, monkeypatch, overrides):
     response = post(client)
     assert response.status_code == 401
     assert response.json()["message"] == "Google sign-in failed"
-    assert response.json()["description"] == "Try again, or log in with your email."
+    assert response.json()["description"] == "Try again, or use a passkey."
 
 
 def test_alternate_issuer_accepted(client, monkeypatch):
@@ -149,7 +148,7 @@ def test_unconfigured(client, auth_settings, monkeypatch):
     response = post(client)
     assert response.status_code == 503
     assert response.json()["message"] == "Google sign-in isn't configured"
-    assert response.json()["description"] == "Use your email and password for now."
+    assert response.json()["description"] == "Use a passkey, or try again later."
 
 
 def test_inactive_user(client, auth_engine, monkeypatch):
@@ -159,7 +158,8 @@ def test_inactive_user(client, auth_engine, monkeypatch):
     make_token(monkeypatch)
     response = post(client)
     assert response.status_code == 401
-    assert response.json()["message"] == "Incorrect email or password"
+    assert response.json()["message"] == "Google sign-in failed"
+    assert response.json()["description"] == "This account isn't active."
 
 
 def test_request_validation(client):

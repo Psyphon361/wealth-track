@@ -33,21 +33,29 @@ API_ONLY = {
     "BUY_UNDO_REFUSED_MESSAGE": "409 text depends on stored totals; the API sends it",
     "BUY_UNDO_REFUSED_DESCRIPTION": "409 text depends on stored totals; the API sends it",
     "BUY_NOT_MF_MESSAGE": "404 text the API sends; the web renders it",
-    "FORGOT_SENT_MESSAGE": "outcome text the API sends; the web renders it",
-    "FORGOT_SENT_DESCRIPTION": "outcome text the API sends; the web renders it",
-    "RESET_DONE_MESSAGE": "outcome text the API sends; the web renders it",
-    "RESET_DONE_DESCRIPTION": "outcome text the API sends; the web renders it",
-    "RESET_UNAVAILABLE_MESSAGE": "503 text the API sends; the web renders it",
-    "RESET_UNAVAILABLE_DESCRIPTION": "503 text the API sends; the web renders it",
+    "PASSKEY_UNAVAILABLE_MESSAGE": "503 text the API sends; the web renders it",
+    "PASSKEY_UNAVAILABLE_DESCRIPTION": "503 text the API sends; the web renders it",
+    "PASSKEY_SIGNIN_FAILED_MESSAGE": "401 text the API sends; the web renders it",
+    "PASSKEY_ADD_FAILED_MESSAGE": "400 text the API sends; the web renders it",
+    "PASSKEY_ADD_FAILED_DESCRIPTION": "400 text the API sends; the web renders it",
+    "PASSKEY_STALE_MESSAGE": "403 text the API sends; the web renders it",
+    "PASSKEY_STALE_DESCRIPTION": "403 text the API sends; the web renders it",
+    "PASSKEY_LIMIT_MESSAGE": "409 text the API sends; the web renders it",
+    "PASSKEY_LIMIT_DESCRIPTION": "409 text the API sends; the web renders it",
+    "PASSKEY_DUPLICATE_MESSAGE": "409 text the API sends; the web renders it",
+    "PASSKEY_DUPLICATE_DESCRIPTION": "409 text the API sends; the web renders it",
+    "PASSKEY_NOT_FOUND_MESSAGE": "404 text the API sends; the web renders it",
+    "PASSKEY_NOT_FOUND_DESCRIPTION": "404 text the API sends; the web renders it",
+    "PASSKEY_ADDED_MESSAGE": "outcome text the API sends; the web renders it",
+    "PASSKEY_ADDED_DESCRIPTION": "outcome text the API sends; the web renders it",
+    "PASSKEY_REMOVED_MESSAGE": "outcome text the API sends; the web renders it",
+    "PASSKEY_REMOVED_DESCRIPTION": "outcome text the API sends; the web renders it",
 }
 # Templated / computed API messages (f-strings, concatenations, calls) cannot be compared verbatim.
 API_TEMPLATED_ALLOWLIST: dict[str, str] = {}
 
 # Web constants with no API twin of the same name.
-WEB_ONLY = {
-    "PASSWORD_MIN_ERROR": "API builds it as an f-string from PASSWORD_MIN (services/auth.py), so no literal to compare",
-    "PASSWORD_MAX_ERROR": "API builds it as an f-string from PASSWORD_MAX (services/auth.py), so no literal to compare",
-}
+WEB_ONLY: dict[str, str] = {}
 
 WEB_FILES = [
     "components/forms/schema.ts",
@@ -60,7 +68,6 @@ WEB_FILES = [
     "lib/cas-import.ts",
     "lib/duplicates.ts",
     "lib/buy.ts",
-    "lib/password-reset.ts",
 ]
 
 

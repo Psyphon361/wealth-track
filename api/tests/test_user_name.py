@@ -11,8 +11,8 @@ from app.db import get_db
 from app.main import app
 from app.models.user import User
 from app.services import google_auth
+from tests.auth_helpers import bearer, create_user, sign_in
 
-PASSWORD = "a-long-password"
 EMAIL = "invited@example.com"
 CLIENT_ID = "test-client-id.apps.googleusercontent.com"
 VERIFIER = "v" * 64
@@ -35,14 +35,14 @@ def client(auth_engine, auth_settings, monkeypatch):
     app.dependency_overrides.clear()
 
 
-def signup(client, **extra):
-    return client.post(
-        "/api/auth/signup", json={"email": EMAIL, "password": PASSWORD, **extra}
-    )
+def signed_in(auth_engine, full_name=None):
+    _, pair = sign_in(auth_engine, EMAIL, full_name=full_name)
+    return bearer(pair.access_token)
 
 
-def auth_header(body):
-    return {"Authorization": f"Bearer {body['access_token']}"}
+def add_user(auth_engine, full_name=None):
+    with sessionmaker(bind=auth_engine)() as session:
+        create_user(session, EMAIL, full_name=full_name)
 
 
 def google(client, monkeypatch, **claims):
@@ -70,56 +70,33 @@ def stored_name(auth_engine):
         return session.scalar(select(User)).full_name
 
 
-def test_signup_without_name(client):
-    body = signup(client).json()
-    assert body["user"]["full_name"] is None
-    me = client.get("/api/auth/me", headers=auth_header(body))
+def test_me_without_name(client, auth_engine):
+    me = client.get("/api/auth/me", headers=signed_in(auth_engine))
     assert me.json()["full_name"] is None
 
 
-def test_signup_with_name_trims_and_collapses(client):
-    body = signup(client, full_name="  Asha   K  Rao ").json()
-    assert body["user"]["full_name"] == "Asha K Rao"
-    me = client.get("/api/auth/me", headers=auth_header(body))
-    assert me.json()["full_name"] == "Asha K Rao"
-
-
-def test_signup_blank_name_is_null(client):
-    assert signup(client, full_name="   ").json()["user"]["full_name"] is None
-
-
-def test_signup_name_too_long(client):
-    response = signup(client, full_name="x" * 81)
-    assert response.status_code == 422
-    error = response.json()["detail"][0]
-    assert error["loc"][-1] == "full_name"
-    assert error["msg"] == "Name is too long (80 characters at most)"
-
-
 def test_patch_sets_trims_and_collapses(client, auth_engine):
-    body = signup(client).json()
-    response = client.patch(
-        "/api/auth/me", json={"full_name": "  Asha \t Rao  "}, headers=auth_header(body)
-    )
+    headers = signed_in(auth_engine)
+    response = client.patch("/api/auth/me", json={"full_name": "  Asha \t Rao  "}, headers=headers)
     assert response.status_code == 200
     out = response.json()
     assert out["message"] == "Name updated"
     assert out["description"] == "Asha Rao"
     assert out["user"]["full_name"] == "Asha Rao"
     assert stored_name(auth_engine) == "Asha Rao"
-    me = client.get("/api/auth/me", headers=auth_header(body))
+    me = client.get("/api/auth/me", headers=headers)
     assert me.json()["full_name"] == "Asha Rao"
 
 
-def test_patch_accepts_80_characters(client):
-    body = signup(client).json()
-    response = client.patch("/api/auth/me", json={"full_name": "x" * 80}, headers=auth_header(body))
+def test_patch_accepts_80_characters(client, auth_engine):
+    headers = signed_in(auth_engine)
+    response = client.patch("/api/auth/me", json={"full_name": "x" * 80}, headers=headers)
     assert response.status_code == 200
 
 
 def test_patch_blank_name(client, auth_engine):
-    body = signup(client, full_name="Asha").json()
-    response = client.patch("/api/auth/me", json={"full_name": "   "}, headers=auth_header(body))
+    headers = signed_in(auth_engine, full_name="Asha")
+    response = client.patch("/api/auth/me", json={"full_name": "   "}, headers=headers)
     assert response.status_code == 422
     error = response.json()["detail"][0]
     assert error["loc"][-1] == "full_name"
@@ -127,9 +104,9 @@ def test_patch_blank_name(client, auth_engine):
     assert stored_name(auth_engine) == "Asha"
 
 
-def test_patch_name_too_long(client):
-    body = signup(client).json()
-    response = client.patch("/api/auth/me", json={"full_name": "x" * 81}, headers=auth_header(body))
+def test_patch_name_too_long(client, auth_engine):
+    headers = signed_in(auth_engine)
+    response = client.patch("/api/auth/me", json={"full_name": "x" * 81}, headers=headers)
     assert response.status_code == 422
     error = response.json()["detail"][0]
     assert error["loc"][-1] == "full_name"
@@ -148,14 +125,14 @@ def test_google_creates_user_with_name(client, auth_engine, monkeypatch):
 
 
 def test_google_fills_empty_name_on_link(client, auth_engine, monkeypatch):
-    assert signup(client).status_code == 201
+    add_user(auth_engine)
     response = google(client, monkeypatch, name="Asha Rao")
     assert response.json()["user"]["full_name"] == "Asha Rao"
     assert stored_name(auth_engine) == "Asha Rao"
 
 
 def test_google_does_not_overwrite_name(client, auth_engine, monkeypatch):
-    assert signup(client, full_name="My Name").status_code == 201
+    add_user(auth_engine, full_name="My Name")
     response = google(client, monkeypatch, name="Google Name")
     assert response.json()["user"]["full_name"] == "My Name"
     assert stored_name(auth_engine) == "My Name"

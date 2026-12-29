@@ -347,14 +347,12 @@ def make_user_token(session: Session, email: str = "pg-user@example.com") -> tup
 
     Needs settings.jwt_secret (the `auth_settings` fixture, which `pg_app` already uses).
     """
-    from app.models.user import User
-    from app.services.auth import create_access_token, hash_password
+    from app.services.auth import create_access_token
+    from tests.auth_helpers import bearer, create_user
 
-    user = User(email=email, password_hash=hash_password("Sup3r-secret-pw!"), is_active=True)
-    session.add(user)
-    session.commit()
+    user = create_user(session, email, is_active=True)
     token, _expires = create_access_token(user)
-    return user, {"Authorization": f"Bearer {token}"}
+    return user, bearer(token)
 
 
 @dataclass

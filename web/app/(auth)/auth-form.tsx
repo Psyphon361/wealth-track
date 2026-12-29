@@ -1,34 +1,25 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { Eye, EyeOff, Wallet } from "lucide-react";
-import { z } from "zod";
-import { clearAuthError, type AuthState } from "@/app/actions/auth";
+import { unstable_rethrow } from "next/navigation";
+import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
+import { KeyRound, Loader2, Wallet } from "lucide-react";
 import {
-  EMAIL_ERROR,
-  PASSWORD_MAX,
-  PASSWORD_MAX_ERROR,
-  PASSWORD_MIN,
-  PASSWORD_MIN_ERROR,
-  PASSWORD_REQUIRED_ERROR,
-} from "@/components/forms/schema";
-import { cleanName } from "@/lib/profile";
+  clearAuthError,
+  finishPasskeySignIn,
+  startPasskeySignIn,
+  type AuthFailure,
+} from "@/app/actions/auth";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { PASSKEY_UNSUPPORTED, passkeyBrowserError } from "@/lib/passkeys";
 import { cn } from "@/lib/utils";
 
-const INITIAL: AuthState = { message: null, description: null };
-
-const emailSchema = z.string().trim().pipe(z.email(EMAIL_ERROR));
-const loginPasswordSchema = z.string().min(1, PASSWORD_REQUIRED_ERROR);
-const signupPasswordSchema = z
-  .string()
-  .min(PASSWORD_MIN, PASSWORD_MIN_ERROR)
-  .max(PASSWORD_MAX, PASSWORD_MAX_ERROR);
+const NETWORK_ERROR: AuthFailure = {
+  message: "Couldn't reach the server",
+  description: "Check your connection and try again.",
+};
 
 function GoogleLogo() {
   return (
@@ -53,50 +44,47 @@ function GoogleLogo() {
   );
 }
 
-type Mode = "login" | "signup";
-type Errors = { email?: string; password?: string; full_name?: string };
-
 export function AuthForm({
-  mode,
   next,
-  action: serverAction,
   initialError = null,
 }: {
-  mode: Mode;
   next: string;
-  action: (prev: AuthState, formData: FormData) => Promise<AuthState>;
-  initialError?: { message: string; description: string | null } | null;
+  initialError?: AuthFailure | null;
 }) {
-  const [state, action, pending] = useActionState(serverAction, INITIAL);
-  const [email, setEmail] = useState("");
-  const [localErrors, setLocalErrors] = useState<Errors>({});
-  const [showPassword, setShowPassword] = useState(false);
-  // Error handed over by the Google OAuth routes; kept in state so it survives clearing the cookie.
-  const [oauthError] = useState(initialError);
+  // Starts as the error handed over by the Google OAuth routes; state survives clearing the cookie.
+  const [error, setError] = useState<AuthFailure | null>(initialError);
+  const [pending, startTransition] = useTransition();
   useEffect(() => {
     if (initialError) void clearAuthError();
   }, [initialError]);
-  const shown = state.message ? state : oauthError;
-  const isLogin = mode === "login";
-  const passwordSchema = isLogin ? loginPasswordSchema : signupPasswordSchema;
-  const errors: Errors = { ...state.fieldErrors, ...localErrors };
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
-    const data = new FormData(event.currentTarget);
-    const emailResult = emailSchema.safeParse(data.get("email") ?? "");
-    const passwordResult = passwordSchema.safeParse(data.get("password") ?? "");
-    const found: Errors = {};
-    if (!emailResult.success) found.email = emailResult.error.issues[0].message;
-    if (!passwordResult.success) found.password = passwordResult.error.issues[0].message;
-    if (!isLogin) {
-      const rawName = String(data.get("full_name") ?? "");
-      if (rawName.trim()) {
-        const nameResult = cleanName(rawName);
-        if (nameResult.error) found.full_name = nameResult.error;
-      }
+  function signInWithPasskey() {
+    setError(null);
+    if (!browserSupportsWebAuthn()) {
+      setError(PASSKEY_UNSUPPORTED);
+      return;
     }
-    setLocalErrors(found);
-    if (found.email || found.password || found.full_name) event.preventDefault();
+    startTransition(async () => {
+      try {
+        const start = await startPasskeySignIn();
+        if (!start.ok) {
+          setError(start);
+          return;
+        }
+        let credential;
+        try {
+          credential = await startAuthentication({ optionsJSON: start.options });
+        } catch (err) {
+          setError(passkeyBrowserError(err));
+          return;
+        }
+        setError(await finishPasskeySignIn(credential, next));
+      } catch (err) {
+        // A successful sign-in rejects with Next's redirect.
+        unstable_rethrow(err);
+        setError(NETWORK_ERROR);
+      }
+    });
   }
 
   const query = next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : "";
@@ -111,116 +99,40 @@ export function AuthForm({
           Wealth Tracker
         </CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-3">
         <a
           href={`/auth/google/start${query}`}
-          className={cn(buttonVariants({ variant: "outline" }), "w-full")}
+          aria-disabled={pending || undefined}
+          className={cn(
+            buttonVariants({ variant: "outline" }),
+            "w-full",
+            pending && "pointer-events-none opacity-50",
+          )}
         >
           <GoogleLogo />
           Continue with Google
         </a>
-        <div className="my-3 flex items-center gap-3 text-xs text-muted-foreground">
-          <span className="h-px flex-1 bg-border" />
-          or
-          <span className="h-px flex-1 bg-border" />
-        </div>
-        <form action={action} onSubmit={onSubmit} noValidate className="space-y-3">
-          <input type="hidden" name="next" value={next} />
-          {!isLogin ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="full_name">Full Name (Optional)</Label>
-              <Input
-                id="full_name"
-                type="text"
-                name="full_name"
-                autoComplete="name"
-                aria-invalid={errors.full_name ? true : undefined}
-              />
-              {errors.full_name ? (
-                <p className="text-xs text-destructive">{errors.full_name}</p>
-              ) : null}
-            </div>
-          ) : null}
-          <div className="space-y-1.5">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              name="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="email"
-              aria-invalid={errors.email ? true : undefined}
-              autoFocus
-            />
-            {errors.email ? <p className="text-xs text-destructive">{errors.email}</p> : null}
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full"
+          disabled={pending}
+          onClick={signInWithPasskey}
+        >
+          {pending ? <Loader2 className="animate-spin" aria-hidden /> : <KeyRound aria-hidden />}
+          {pending ? "Signing in…" : "Continue with a passkey"}
+        </Button>
+        {error?.message ? (
+          <div role="alert" className="space-y-0.5 text-xs text-destructive">
+            <p className="font-medium">{error.message}</p>
+            {error.description ? <p>{error.description}</p> : null}
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="password">Password</Label>
-            <div className="relative">
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                name="password"
-                autoComplete={isLogin ? "current-password" : "new-password"}
-                aria-invalid={errors.password ? true : undefined}
-                className="pr-9"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="absolute top-1/2 right-0.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                aria-pressed={showPassword}
-                onClick={() => setShowPassword((shown) => !shown)}
-              >
-                {showPassword ? <EyeOff /> : <Eye />}
-              </Button>
-            </div>
-            {errors.password ? (
-              <p className="text-xs text-destructive">{errors.password}</p>
-            ) : null}
-            {isLogin ? (
-              <p className="text-right text-xs text-muted-foreground">
-                <Link href="/forgot-password" className="underline underline-offset-2">
-                  Forgot password?
-                </Link>
-              </p>
-            ) : null}
-          </div>
-          {shown?.message ? (
-            <div role="alert" className="space-y-0.5 text-xs text-destructive">
-              <p className="font-medium">{shown.message}</p>
-              {shown.description ? <p>{shown.description}</p> : null}
-            </div>
-          ) : null}
-          <Button type="submit" className="w-full" disabled={pending}>
-            {isLogin
-              ? pending
-                ? "Signing in…"
-                : "Sign in"
-              : pending
-                ? "Creating account…"
-                : "Create account"}
-          </Button>
-          <p className="text-center text-xs text-muted-foreground">
-            {isLogin ? (
-              <Link href={`/signup${query}`} className="underline underline-offset-2">
-                Create an account
-              </Link>
-            ) : (
-              <Link href={`/login${query}`} className="underline underline-offset-2">
-                Already have an account? Log in
-              </Link>
-            )}
-          </p>
-          <p className="text-center text-xs text-muted-foreground">
-            <Link href="/" className="underline underline-offset-2">
-              ← Back to home
-            </Link>
-          </p>
-        </form>
+        ) : null}
+        <p className="text-center text-xs text-muted-foreground">
+          <Link href="/" className="underline underline-offset-2">
+            ← Back to home
+          </Link>
+        </p>
       </CardContent>
     </Card>
   );

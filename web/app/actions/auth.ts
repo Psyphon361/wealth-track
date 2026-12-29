@@ -2,40 +2,38 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import type {
+  AuthenticationResponseJSON,
+  PublicKeyCredentialRequestOptionsJSON,
+} from "@simplewebauthn/browser";
 import {
   AUTH_ERROR_COOKIE,
+  PASSKEY_COOKIE,
+  PASSKEY_MAX_AGE_SECONDS,
   REFRESH_COOKIE,
   apiAuthFetch,
   clearAuthCookies,
+  cookieOptions,
   safeNext,
   setAuthCookies,
   type TokenResponse,
 } from "@/lib/auth";
 
-export type AuthState = {
-  message: string | null;
-  description: string | null;
-  fieldErrors?: { email?: string; password?: string; full_name?: string };
-};
+export type AuthFailure = { message: string; description: string | null };
 
-const INITIAL_OK: AuthState = { message: null, description: null };
+export type PasskeyStart =
+  | { ok: true; options: PublicKeyCredentialRequestOptionsJSON }
+  | ({ ok: false } & AuthFailure);
 
-export type PasswordResetState = {
-  ok: boolean;
-  badToken?: boolean;
-  message: string | null;
-  description: string | null;
-  fieldErrors?: { email?: string; password?: string };
-};
-
-async function submitPasswordReset(
-  path: "forgot-password" | "reset-password",
-  payload: Record<string, string>,
-): Promise<PasswordResetState> {
+/** POSTs to a passkey sign-in endpoint; a refusal comes back with the API's text. */
+async function passkeyFetch(
+  path: "passkey/options" | "passkey/verify",
+  body: unknown,
+): Promise<{ ok: true; data: unknown } | ({ ok: false } & AuthFailure)> {
   let res: Response;
   let data: unknown;
   try {
-    res = await apiAuthFetch(path, payload);
+    res = await apiAuthFetch(path, body);
     data = await res.json();
   } catch {
     return {
@@ -44,107 +42,37 @@ async function submitPasswordReset(
       description: "Check your connection and try again.",
     };
   }
-
-  const body = (data ?? {}) as { message?: string; description?: string; detail?: unknown };
-  const fieldErrors: NonNullable<PasswordResetState["fieldErrors"]> = {};
-  if (res.status === 422 && Array.isArray(body.detail)) {
-    for (const item of body.detail as { loc?: unknown[]; msg?: string }[]) {
-      const field = item.loc?.[1];
-      if ((field === "email" || field === "password") && item.msg && !fieldErrors[field]) {
-        fieldErrors[field] = item.msg;
-      }
-    }
-  }
-  return {
-    ok: res.ok,
-    // The reset endpoint answers 400 only for a bad, expired or used token.
-    badToken: path === "reset-password" && res.status === 400,
-    message: body.message ?? null,
-    description: body.description ?? null,
-    fieldErrors: Object.keys(fieldErrors).length > 0 ? fieldErrors : undefined,
-  };
-}
-
-export async function forgotPassword(
-  _prev: PasswordResetState,
-  formData: FormData,
-): Promise<PasswordResetState> {
-  const email = formData.get("email");
-  return submitPasswordReset("forgot-password", {
-    email: typeof email === "string" ? email.trim() : "",
-  });
-}
-
-export async function resetPassword(token: string, password: string): Promise<PasswordResetState> {
-  const result = await submitPasswordReset("reset-password", { token, password });
-  // The API has revoked every session, so drop this browser's cookies too.
-  if (result.ok) clearAuthCookies(await cookies());
-  return result;
-}
-
-async function submit(path: "login" | "signup", formData: FormData): Promise<AuthState> {
-  const email = formData.get("email");
-  const password = formData.get("password");
-  const next = formData.get("next");
-
-  let res: Response;
-  try {
-    const payload: Record<string, string> = {
-      email: typeof email === "string" ? email.trim() : "",
-      password: typeof password === "string" ? password : "",
-    };
-    const fullName = formData.get("full_name");
-    if (path === "signup" && typeof fullName === "string" && fullName.trim()) {
-      payload.full_name = fullName.trim();
-    }
-    res = await apiAuthFetch(path, payload);
-  } catch {
-    return {
-      message: "Couldn't reach the server",
-      description: "Check your connection and try again.",
-    };
-  }
-
-  let data: unknown = null;
-  try {
-    data = await res.json();
-  } catch {
-    data = null;
-  }
-
   if (!res.ok) {
-    const body = (data ?? {}) as {
-      message?: string;
-      description?: string;
-      detail?: unknown;
-    };
-    const fieldErrors: NonNullable<AuthState["fieldErrors"]> = {};
-    if (res.status === 422 && Array.isArray(body.detail)) {
-      for (const item of body.detail as { loc?: unknown[]; msg?: string }[]) {
-        const field = item.loc?.[1];
-        if ((field === "email" || field === "password" || field === "full_name") && item.msg && !fieldErrors[field]) {
-          fieldErrors[field] = item.msg;
-        }
-      }
-    }
-    return {
-      message: body.message ?? null,
-      description: body.description ?? null,
-      fieldErrors: Object.keys(fieldErrors).length > 0 ? fieldErrors : undefined,
-    };
+    const error = (data ?? {}) as { message?: string; description?: string };
+    return { ok: false, message: error.message ?? "", description: error.description ?? null };
   }
-
-  setAuthCookies(await cookies(), data as TokenResponse);
-  redirect(safeNext(typeof next === "string" ? next : null));
-  return INITIAL_OK;
+  return { ok: true, data };
 }
 
-export async function login(_prev: AuthState, formData: FormData): Promise<AuthState> {
-  return submit("login", formData);
+/** Starts a passkey sign-in; the challenge id stays in an httpOnly cookie. */
+export async function startPasskeySignIn(): Promise<PasskeyStart> {
+  const result = await passkeyFetch("passkey/options", {});
+  if (!result.ok) return result;
+  const { challenge_id, options } = result.data as {
+    challenge_id: string;
+    options: PublicKeyCredentialRequestOptionsJSON;
+  };
+  (await cookies()).set(PASSKEY_COOKIE, challenge_id, cookieOptions(PASSKEY_MAX_AGE_SECONDS));
+  return { ok: true, options };
 }
 
-export async function signup(_prev: AuthState, formData: FormData): Promise<AuthState> {
-  return submit("signup", formData);
+/** Verifies the browser's assertion, sets the session cookies and redirects. */
+export async function finishPasskeySignIn(
+  credential: AuthenticationResponseJSON,
+  next: string,
+): Promise<AuthFailure> {
+  const store = await cookies();
+  const challengeId = store.get(PASSKEY_COOKIE)?.value ?? "";
+  store.delete(PASSKEY_COOKIE);
+  const result = await passkeyFetch("passkey/verify", { challenge_id: challengeId, credential });
+  if (!result.ok) return { message: result.message, description: result.description };
+  setAuthCookies(store, result.data as TokenResponse);
+  redirect(safeNext(next));
 }
 
 export async function clearAuthError(): Promise<void> {

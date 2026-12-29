@@ -10,6 +10,7 @@ import {
   setAuthCookies,
   type TokenResponse,
 } from "@/lib/auth";
+import { upstreamPath } from "@/lib/api-routes";
 
 type Ctx = { params: Promise<{ path: string[] }> };
 
@@ -43,14 +44,9 @@ async function forward(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (path.some((seg) => seg === "" || seg === "." || seg === ".." || /^(\.|%2e){1,2}$/i.test(seg))) {
     return Response.json({ message: "Bad request", description: "Invalid API path.", detail: "Bad path" }, { status: 400 });
   }
-  // Auth endpoints are reachable only through server actions; /api/me maps to /auth/me.
-  let upstreamPath = path;
-  if (path.length === 1 && path[0] === "me") {
-    if (req.method !== "GET" && req.method !== "PATCH") {
-      return Response.json({ message: "Not found", description: "That API route does not exist.", detail: "Not found" }, { status: 404 });
-    }
-    upstreamPath = ["auth", "me"];
-  } else if (path[0].toLowerCase() === "auth") {
+  // Auth endpoints are reachable only through server actions, bar /api/me and /api/passkeys.
+  const upstreamSegments = upstreamPath(path, req.method);
+  if (!upstreamSegments) {
     return Response.json({ message: "Not found", description: "That API route does not exist.", detail: "Not found" }, { status: 404 });
   }
 
@@ -73,7 +69,7 @@ async function forward(req: NextRequest, ctx: Ctx): Promise<Response> {
     access = fresh.access_token;
   }
 
-  const target = `${apiBase()}/api/${upstreamPath.map(encodeURIComponent).join("/")}${req.nextUrl.search}`;
+  const target = `${apiBase()}/api/${upstreamSegments.map(encodeURIComponent).join("/")}${req.nextUrl.search}`;
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
   // Raw bytes (not text) so binary multipart uploads survive; reused on retry.
   const bytes = hasBody ? await req.arrayBuffer() : undefined;

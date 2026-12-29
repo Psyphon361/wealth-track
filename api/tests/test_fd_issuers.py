@@ -23,6 +23,7 @@ from app.services.fd_issuers import (
     parse_razorpay,
     require_issuer,
 )
+from tests.auth_helpers import bearer, sign_in
 
 TODAY = date(2026, 10, 28)
 
@@ -505,12 +506,9 @@ def client(auth_engine, auth_settings):
 
 
 @pytest.fixture
-def headers(client, auth_settings):
-    auth_settings.allowed_emails = ["a@example.com"]
-    body = client.post(
-        "/api/auth/signup", json={"email": "a@example.com", "password": "a-long-password"}
-    ).json()
-    return {"Authorization": f"Bearer {body['access_token']}"}
+def headers(client, auth_engine):
+    _, pair = sign_in(auth_engine, "a@example.com")
+    return bearer(pair.access_token)
 
 
 @pytest.mark.parametrize("slug", ["fd", "rd"])

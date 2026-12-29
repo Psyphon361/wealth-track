@@ -1,4 +1,4 @@
-"""Authentication core: password hashing, JWT access tokens, rotating refresh tokens, rate limit."""
+"""Authentication core: JWT access tokens and rotating refresh tokens."""
 
 import hashlib
 import re
@@ -8,35 +8,23 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import jwt
-from argon2 import PasswordHasher
-from argon2.exceptions import InvalidHashError, VerificationError
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models.login_attempt import LoginAttempt
-from app.models.password_reset_token import PasswordResetToken
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
 
 ACCESS_TTL = timedelta(minutes=15)
 REFRESH_TTL = timedelta(days=30)
 REFRESH_REUSE_GRACE = timedelta(seconds=60)
-RATE_LIMIT_FAILURES = 5
-RATE_LIMIT_WINDOW = timedelta(minutes=15)
 
-PASSWORD_MIN = 10
-PASSWORD_MAX = 128
 EMAIL_MAX = 320
 INVALID_EMAIL = "Enter a valid email address"
 
 JWT_ALGORITHM = "HS256"
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$")
-
-_hasher = PasswordHasher()  # argon2id defaults
-# Verified against when the email is unknown so response time doesn't reveal existence.
-_DUMMY_HASH = _hasher.hash("dummy-password-for-timing")
 
 
 class AuthConfigError(RuntimeError):
@@ -71,38 +59,6 @@ def is_valid_email(email: str) -> bool:
     return len(email) <= EMAIL_MAX and bool(_EMAIL_RE.match(email))
 
 
-def password_error(password: str) -> str | None:
-    if len(password) < PASSWORD_MIN:
-        return f"Password must be at least {PASSWORD_MIN} characters"
-    if len(password) > PASSWORD_MAX:
-        return f"Password must be at most {PASSWORD_MAX} characters"
-    return None
-
-
-# --- passwords ------------------------------------------------------------------------------
-
-
-def hash_password(password: str) -> str:
-    return _hasher.hash(password)
-
-
-def verify_password(password_hash: str | None, password: str) -> bool:
-    """Verify against the stored hash; a missing hash is checked against a dummy (constant work)."""
-    try:
-        return _hasher.verify(password_hash or _DUMMY_HASH, password) and password_hash is not None
-    except (VerificationError, InvalidHashError):
-        return False
-
-
-def needs_rehash(password_hash: str) -> bool:
-    return _hasher.check_needs_rehash(password_hash)
-
-
-def verify_unknown_user(password: str) -> None:
-    """Spend the same time as a real verification when the email doesn't exist."""
-    verify_password(None, password)
-
-
 # --- access tokens --------------------------------------------------------------------------
 
 
@@ -112,7 +68,14 @@ def _secret() -> str:
     return settings.jwt_secret
 
 
-def create_access_token(user: User, now: datetime | None = None) -> tuple[str, datetime]:
+def create_access_token(
+    user: User,
+    now: datetime | None = None,
+    *,
+    auth_time: datetime | None = None,
+    sid: str | None = None,
+) -> tuple[str, datetime]:
+    """`auth_time` is when the user signed in (kept across refreshes); `sid` is the token family."""
     issued = now or _now()
     expires = issued + ACCESS_TTL
     claims = {
@@ -121,8 +84,11 @@ def create_access_token(user: User, now: datetime | None = None) -> tuple[str, d
         "typ": "access",
         "iat": int(issued.timestamp()),
         "exp": int(expires.timestamp()),
-        "pwc": password_version(user),
     }
+    if auth_time is not None:
+        claims["auth_time"] = int(auth_time.timestamp())
+    if sid is not None:
+        claims["sid"] = sid
     return jwt.encode(claims, _secret(), algorithm=JWT_ALGORITHM), expires
 
 
@@ -142,17 +108,6 @@ def decode_access_token(token: str) -> dict | None:
     return claims
 
 
-def password_version(user: User) -> int:
-    """The user's last password change in microseconds since the epoch; 0 if never changed.
-
-    Carried in access tokens as `pwc`: a token is only good while it still matches.
-    """
-    changed = user.password_changed_at
-    if changed is None:
-        return 0
-    return (_aware(changed) - datetime(1970, 1, 1, tzinfo=UTC)) // timedelta(microseconds=1)
-
-
 # --- refresh tokens -------------------------------------------------------------------------
 
 
@@ -164,15 +119,24 @@ def issue_token_pair(
     session: Session, user: User, family_id: str | None = None, now: datetime | None = None
 ) -> TokenPair:
     issued = now or _now()
-    access, access_expires = create_access_token(user, issued)
+    signed_in = None
+    if family_id is not None:
+        signed_in = session.scalar(
+            select(func.min(RefreshToken.created_at)).where(RefreshToken.family_id == family_id)
+        )
+    family_id = family_id or str(uuid.uuid4())
+    access, access_expires = create_access_token(
+        user, issued, auth_time=_aware(signed_in) if signed_in else issued, sid=family_id
+    )
     refresh = secrets.token_urlsafe(32)
     refresh_expires = issued + REFRESH_TTL
     session.add(
         RefreshToken(
             user_id=user.id,
-            family_id=family_id or str(uuid.uuid4()),
+            family_id=family_id,
             token_hash=_hash_token(refresh),
             expires_at=refresh_expires,
+            created_at=issued,
         )
     )
     session.commit()
@@ -200,7 +164,7 @@ def rotate_refresh(
     if user is None or not user.is_active:
         session.rollback()
         return None
-    # Read the token again under the lock: a password reset may have revoked it meanwhile.
+    # Read the token again under the lock: the user's sessions may have been revoked meanwhile.
     row = session.scalar(lookup.execution_options(populate_existing=True))
     moment = now or _now()
     if row is None or row.revoked_at is not None or _aware(row.expires_at) <= moment:
@@ -221,32 +185,40 @@ def revoke_family(session: Session, token: str, now: datetime | None = None) -> 
     row = session.scalar(select(RefreshToken).where(RefreshToken.token_hash == _hash_token(token)))
     if row is None:
         return False
+    # Under the user lock a racing refresh has either committed its new token or not started.
+    lock_user(session, row.user_id)
     _revoke_family_id(session, row.family_id, now or _now())
     return True
 
 
-# --- rate limiting --------------------------------------------------------------------------
+def revoke_user_sessions(
+    session: Session, user_id: int, now: datetime, keep_family: str | None = None
+) -> int:
+    """Revoke the user's refresh tokens (except `keep_family`) and return how many. Never commits.
 
-
-def is_rate_limited(session: Session, email: str, now: datetime | None = None) -> bool:
-    since = (now or _now()) - RATE_LIMIT_WINDOW
-    failures = session.scalar(
-        select(func.count())
-        .select_from(LoginAttempt)
-        .where(
-            LoginAttempt.email == email,
-            LoginAttempt.attempted_at >= since,
-            LoginAttempt.succeeded.is_(False),
-        )
+    The caller holds the lock from lock_user and takes `now` after getting it.
+    """
+    # Includes rotated rows (replaced_at set), so the reuse grace can't mint a new pair.
+    query = update(RefreshToken).where(
+        RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None)
     )
-    return (failures or 0) >= RATE_LIMIT_FAILURES
+    if keep_family is not None:
+        query = query.where(RefreshToken.family_id != keep_family)
+    return session.execute(query.values(revoked_at=now)).rowcount
 
 
-def record_attempt(
-    session: Session, email: str, succeeded: bool, now: datetime | None = None
-) -> None:
-    session.add(LoginAttempt(email=email, attempted_at=now or _now(), succeeded=succeeded))
-    session.commit()
+def has_live_session(session: Session, user_id: int, family_id: str) -> bool:
+    """False once the family has been logged out or revoked (its access tokens may still be valid)."""
+    found = session.scalar(
+        select(RefreshToken.id)
+        .where(
+            RefreshToken.user_id == user_id,
+            RefreshToken.family_id == family_id,
+            RefreshToken.revoked_at.is_(None),
+        )
+        .limit(1)
+    )
+    return found is not None
 
 
 # --- users ----------------------------------------------------------------------------------
@@ -266,24 +238,4 @@ def lock_user(session: Session, user_id: int) -> User | None:
         .where(User.id == user_id)
         .with_for_update(of=User, key_share=True)  # FOR NO KEY UPDATE
         .execution_options(populate_existing=True)
-    )
-
-
-def set_new_password(session: Session, user: User, password: str, now: datetime) -> None:
-    """Set the password, end every session and spend unused reset links. Never commits.
-
-    The caller holds the lock from lock_user and takes `now` after getting it.
-    """
-    user.password_hash = hash_password(password)
-    user.password_changed_at = now
-    # Includes rotated rows (replaced_at set), so the reuse grace can't mint a new pair.
-    session.execute(
-        update(RefreshToken)
-        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
-        .values(revoked_at=now)
-    )
-    session.execute(
-        update(PasswordResetToken)
-        .where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None))
-        .values(used_at=now)
     )

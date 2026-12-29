@@ -13,7 +13,7 @@ function SignedOut() {
       <Link href="/login" className={buttonVariants({ variant: "ghost" })}>
         Log in
       </Link>
-      <Link href="/signup" className={primary}>
+      <Link href="/login" className={primary}>
         Get started
       </Link>
     </>

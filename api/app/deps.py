@@ -6,8 +6,8 @@ from app.models.user import User
 from app.services import auth
 
 
-def current_user(request: Request, db: Session = Depends(get_db)) -> User:
-    """Resolve the active user from `Authorization: Bearer <access token>`, else 401."""
+def current_session(request: Request, db: Session = Depends(get_db)) -> tuple[User, dict]:
+    """The active user and token claims from `Authorization: Bearer <access token>`, else 401."""
     header = request.headers.get("authorization", "")
     scheme, _, token = header.partition(" ")
     if scheme.lower() != "bearer" or not token.strip():
@@ -20,7 +20,10 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User:
     except (KeyError, ValueError):
         raise HTTPException(status_code=401, detail="Unauthorized") from None
     user = db.get(User, user_id)
-    # A token without the claim counts as 0, so it stays valid until the first password change.
-    if user is None or not user.is_active or claims.get("pwc", 0) != auth.password_version(user):
+    if user is None or not user.is_active:
         raise HTTPException(status_code=401, detail="Unauthorized")
-    return user
+    return user, claims
+
+
+def current_user(session: tuple[User, dict] = Depends(current_session)) -> User:
+    return session[0]

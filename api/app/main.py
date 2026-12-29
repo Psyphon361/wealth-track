@@ -18,6 +18,7 @@ from app.routers import (
     analytics_unrealised,
     buys,
     exits,
+    passkeys,
     sips,
 )
 from app.routers.assets import ASSET_LABELS
@@ -163,6 +164,7 @@ def health() -> dict[str, str]:
 
 
 api_router.include_router(auth.router)
+api_router.include_router(passkeys.router)
 api_router.include_router(assets.router)
 api_router.include_router(portfolio.router)
 api_router.include_router(deleted.router)

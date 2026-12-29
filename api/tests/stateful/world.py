@@ -21,8 +21,7 @@ rate; latest and history rows) exists only after the machine's market rules ran,
 NAV only after the market rule ran). The NPS background history sync (network) is patched to a no-op.
 
 The database is reused across Hypothesis examples. `reset()` deletes the holding data in reverse
-`sorted_tables` order; users, the MF master and the NAV history stay (the user is created ONCE:
-argon2 runs on sign-up and must not run per example).
+`sorted_tables` order; users, the MF master and the NAV history stay (the user is created ONCE).
 """
 
 from __future__ import annotations
@@ -469,14 +468,10 @@ def seed_nps_schemes(factory: sessionmaker) -> list[str]:
 
 
 def _make_user(factory: sessionmaker, email: str):
-    from app.models.user import User
-    from app.services.auth import hash_password
+    from tests.auth_helpers import create_user
 
     with factory() as session:
-        user = User(email=email, password_hash=hash_password("Sup3r-secret-pw!"), is_active=True)
-        session.add(user)
-        session.commit()
-        return user
+        return create_user(session, email, is_active=True)
 
 
 @contextmanager

@@ -11,7 +11,7 @@ import {
 
 const FALLBACK = {
   message: "Google sign-in failed",
-  description: "Try again, or log in with your email.",
+  description: "Try again, or use a passkey.",
 };
 
 export async function GET(request: NextRequest) {

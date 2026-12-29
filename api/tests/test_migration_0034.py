@@ -1,4 +1,4 @@
-"""Migration 0034 creates the table and column declared on the password reset models."""
+"""Migration 0034 creates the tables and column declared on the passkey models."""
 import importlib.util
 from pathlib import Path
 
@@ -8,9 +8,8 @@ import sqlalchemy as sa
 import app.models  # noqa: F401
 from app.db import Base
 
-FILE = Path(__file__).resolve().parent.parent / "alembic" / "versions" / "0034_password_reset_tokens.py"
-TABLE = "password_reset_tokens"
-INDEX = "ix_password_reset_tokens_user_id"
+FILE = Path(__file__).resolve().parent.parent / "alembic" / "versions" / "0034_passkeys.py"
+TABLES = ("passkeys", "webauthn_challenges")
 
 
 class Recorder:
@@ -18,10 +17,14 @@ class Recorder:
         self.added: list[tuple[str, sa.Column]] = []
         self.tables: dict[str, sa.Table] = {}
         self.indexes: list[tuple[str, str, list[str]]] = []
+        self.uniques: list[tuple[str, str, list[str]]] = []
         self.dropped: list[tuple[str, ...]] = []
 
     def add_column(self, table, column, **kw):
         self.added.append((table, column))
+
+    def create_unique_constraint(self, name, table, columns, **kw):
+        self.uniques.append((name, table, columns))
 
     def create_table(self, name, *items, **kw):
         metadata = sa.MetaData()
@@ -36,6 +39,9 @@ class Recorder:
 
     def drop_table(self, name, **kw):
         self.dropped.append(("table", name))
+
+    def drop_constraint(self, name, table, **kw):
+        self.dropped.append(("constraint", name))
 
     def drop_column(self, table, column, **kw):
         self.dropped.append(("column", table, column))
@@ -64,54 +70,37 @@ def shape(column: sa.Column) -> tuple:
     )
 
 
-def uniques(table: sa.Table) -> set[tuple]:
-    return {
-        (c.name, tuple(col.name for col in c.columns))
-        for c in table.constraints
-        if isinstance(c, sa.UniqueConstraint)
-    }
-
-
 def test_revision_ids(migration):
     assert migration.revision == "0034"
     assert migration.down_revision == "0033"
 
 
-def test_upgrade_table_matches_the_model(migration):
+@pytest.mark.parametrize("name", TABLES)
+def test_upgrade_tables_match_the_models(migration, name):
     migration.upgrade()
-    created = migration.rec.tables[TABLE]
-    model = Base.metadata.tables[TABLE]
+    created, model = migration.rec.tables[name], Base.metadata.tables[name]
     assert {c.name for c in created.columns} == {c.name for c in model.columns}
     for column in model.columns:
         assert shape(created.c[column.name]) == shape(column), column.name
-    assert uniques(created) == uniques(model)
-    assert shape(model.c.user_id)[-1] == {("users.id", "CASCADE")}
-    assert all(model.c[n].type.timezone for n in ("expires_at", "used_at", "created_at"))
 
 
-def test_upgrade_creates_the_model_index(migration):
-    migration.upgrade()
-    model_indexes = [
-        (i.name, i.table.name, [c.name for c in i.columns])
-        for i in Base.metadata.tables[TABLE].indexes
-    ]
-    assert migration.rec.indexes == model_indexes == [(INDEX, TABLE, ["user_id"])]
-
-
-def test_upgrade_adds_password_changed_at(migration):
+def test_upgrade_adds_the_handle_and_index(migration):
     migration.upgrade()
     [(table, column)] = migration.rec.added
-    model_column = Base.metadata.tables["users"].c.password_changed_at
-    assert table == "users"
-    assert column.name == model_column.name
-    assert column.nullable is True and model_column.nullable is True
-    assert column.type.timezone is True and model_column.type.timezone is True
+    model_column = Base.metadata.tables["users"].c.webauthn_handle
+    assert table == "users" and column.name == model_column.name
+    assert shape(column) == shape(model_column)
+    assert column.nullable is True
+    assert migration.rec.uniques == [("uq_users_webauthn_handle", "users", ["webauthn_handle"])]
+    assert migration.rec.indexes == [("ix_passkeys_user_id", "passkeys", ["user_id"])]
 
 
-def test_downgrade_drops_them(migration):
+def test_downgrade_drops_everything(migration):
     migration.downgrade()
     assert migration.rec.dropped == [
-        ("index", INDEX),
-        ("table", TABLE),
-        ("column", "users", "password_changed_at"),
+        ("table", "webauthn_challenges"),
+        ("index", "ix_passkeys_user_id"),
+        ("table", "passkeys"),
+        ("constraint", "uq_users_webauthn_handle"),
+        ("column", "users", "webauthn_handle"),
     ]

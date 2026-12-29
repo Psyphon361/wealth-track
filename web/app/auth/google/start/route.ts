@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
       AUTH_ERROR_COOKIE,
       JSON.stringify({
         message: "Google sign-in isn't configured",
-        description: "Use your email and password for now.",
+        description: "Use a passkey, or try again later.",
       }),
       { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 60 },
     );

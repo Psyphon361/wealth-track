@@ -122,22 +122,15 @@ def auth_engine():
 
     from app.db import Base
     from app.models.login_attempt import LoginAttempt
-    from app.models.password_reset_token import PasswordResetToken
+    from app.models.passkey import Passkey, WebauthnChallenge
     from app.models.refresh_token import RefreshToken
     from app.models.user import User
 
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
-    Base.metadata.create_all(
-        engine,
-        tables=[
-            User.__table__,
-            RefreshToken.__table__,
-            LoginAttempt.__table__,
-            PasswordResetToken.__table__,
-        ],
-    )
+    models = [User, RefreshToken, LoginAttempt, Passkey, WebauthnChallenge]
+    Base.metadata.create_all(engine, tables=[model.__table__ for model in models])
     yield engine
     engine.dispose()
 

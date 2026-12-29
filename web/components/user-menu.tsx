@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { LogOut, Pencil } from "lucide-react";
+import { KeyRound, LogOut, Pencil } from "lucide-react";
 import { logout } from "@/app/actions/auth";
 import { EditNameDialog } from "@/components/edit-name-dialog";
+import { PasskeysDialog } from "@/components/passkeys-dialog";
 import { initials } from "@/lib/profile";
 import { clearSearchData } from "@/components/search/search-store";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ export function UserMenu() {
   const [email, setEmail] = useState<string | null>(null);
   const [fullName, setFullName] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [passkeys, setPasskeys] = useState(false);
   const [, startTransition] = useTransition();
 
   useEffect(() => {
@@ -81,6 +83,10 @@ export function UserMenu() {
           <Pencil />
           Edit Name
         </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setPasskeys(true)}>
+          <KeyRound />
+          Passkeys
+        </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => {
             clearSearchData();
@@ -99,6 +105,7 @@ export function UserMenu() {
       initialName={fullName}
       onSaved={setFullName}
     />
+    <PasskeysDialog open={passkeys} onOpenChange={setPasskeys} />
     </>
   );
 }

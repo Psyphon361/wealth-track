@@ -1,6 +1,6 @@
-from datetime import UTC, datetime
+from datetime import datetime
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
 from pydantic_core import PydanticCustomError
 from sqlalchemy.exc import IntegrityError
@@ -11,28 +11,9 @@ from app.db import get_db
 from app.deps import current_user
 from app.models.user import User
 from app.schemas.messages import Outcome
-from app.schemas.password_reset import (
-    FORGOT_SENT_DESCRIPTION,
-    FORGOT_SENT_MESSAGE,
-    RESET_BAD_TOKEN_DESCRIPTION,
-    RESET_BAD_TOKEN_MESSAGE,
-    RESET_DONE_DESCRIPTION,
-    RESET_DONE_MESSAGE,
-    RESET_UNAVAILABLE_DESCRIPTION,
-    RESET_UNAVAILABLE_MESSAGE,
-    ForgotPasswordIn,
-    ResetPasswordIn,
-)
-from app.services import auth, email, google_auth, password_reset
+from app.services import auth, google_auth
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-
-
-def _email(value: str) -> str:
-    address = auth.normalise_email(value)
-    if not auth.is_valid_email(address):
-        raise PydanticCustomError("invalid_email", auth.INVALID_EMAIL)
-    return address
 
 
 def clean_name(value: str) -> str:
@@ -42,49 +23,6 @@ def clean_name(value: str) -> str:
     if len(name) > 80:
         raise PydanticCustomError("name_too_long", "Name is too long (80 characters at most)")
     return name
-
-
-class SignupIn(BaseModel):
-    email: str
-    password: str
-    full_name: str | None = None
-
-    @field_validator("full_name")
-    @classmethod
-    def check_full_name(cls, value: str | None) -> str | None:
-        if value is None or not value.strip():
-            return None
-        return clean_name(value)
-
-    @field_validator("email")
-    @classmethod
-    def check_email(cls, value: str) -> str:
-        return _email(value)
-
-    @field_validator("password")
-    @classmethod
-    def check_password(cls, value: str) -> str:
-        message = auth.password_error(value)
-        if message:
-            raise PydanticCustomError("invalid_password", message)
-        return value
-
-
-class LoginIn(BaseModel):
-    email: str
-    password: str
-
-    @field_validator("email")
-    @classmethod
-    def check_email(cls, value: str) -> str:
-        return _email(value)
-
-    @field_validator("password")
-    @classmethod
-    def check_password(cls, value: str) -> str:
-        if not value:
-            raise PydanticCustomError("required", "Required")
-        return value
 
 
 class RefreshIn(BaseModel):
@@ -170,97 +108,11 @@ def _error(status: int, message: str, description: str) -> HTTPException:
     return HTTPException(status_code=status, detail={"message": message, "description": description})
 
 
-@router.post("/signup", response_model=TokenOut, status_code=201)
-def signup(body: SignupIn, db: Session = Depends(get_db)) -> TokenOut:
-    if body.email not in settings.allowed_emails:
-        raise _error(403, "Sign-ups are invite-only", "This email isn't on the invite list.")
-    if auth.get_user_by_email(db, body.email) is not None:
-        raise _error(409, "An account with this email already exists", "Log in instead.")
-    user = User(
-        email=body.email,
-        password_hash=auth.hash_password(body.password),
-        full_name=body.full_name,
-    )
-    db.add(user)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise _error(409, "An account with this email already exists", "Log in instead.") from None
-    return _token_out(user, auth.issue_token_pair(db, user))
-
-
-@router.post("/login", response_model=TokenOut)
-def login(body: LoginIn, db: Session = Depends(get_db)) -> TokenOut:
-    if auth.is_rate_limited(db, body.email):
-        raise _error(429, "Too many attempts", "Wait 15 minutes and try again.")
-    refused = _error(401, "Incorrect email or password", "Check your details and try again.")
-    user = auth.get_user_by_email(db, body.email)
-    verified_hash = None
-    if user is None:
-        auth.verify_unknown_user(body.password)
-        ok = False
-    else:
-        # Kept as a string: the locking read below refreshes this same object.
-        verified_hash = user.password_hash
-        ok = auth.verify_password(verified_hash, body.password) and user.is_active
-    auth.record_attempt(db, body.email, ok)
-    if not ok or user is None:
-        raise refused
-    # Check again under the user lock: a password reset may have run since the first check.
-    # Nothing commits until issue_token_pair, so the lock is held until the tokens exist.
-    user = auth.lock_user(db, user.id)
-    if not (
-        user is not None
-        and user.is_active
-        and (
-            user.password_hash == verified_hash
-            or auth.verify_password(user.password_hash, body.password)
-        )
-    ):
-        db.rollback()
-        auth.record_attempt(db, body.email, False)
-        raise refused
-    if user.password_hash and auth.needs_rehash(user.password_hash):
-        user.password_hash = auth.hash_password(body.password)
-    user.last_login_at = datetime.now(UTC)
-    return _token_out(user, auth.issue_token_pair(db, user))
-
-
-def _require_email() -> None:
-    if not email.is_configured():
-        raise _error(503, RESET_UNAVAILABLE_MESSAGE, RESET_UNAVAILABLE_DESCRIPTION)
-
-
-@router.post("/forgot-password", response_model=Outcome)
-def forgot_password(
-    body: ForgotPasswordIn, background: BackgroundTasks, db: Session = Depends(get_db)
-) -> Outcome:
-    _require_email()
-    mail = password_reset.create_reset(db, body.email)
-    if mail is not None:
-        background.add_task(password_reset.send_reset_link, mail.to, mail.link)
-    # The same answer whether or not the account exists or a limit was hit.
-    return Outcome(message=FORGOT_SENT_MESSAGE, description=FORGOT_SENT_DESCRIPTION)
-
-
-@router.post("/reset-password", response_model=Outcome)
-def reset_password(
-    body: ResetPasswordIn, background: BackgroundTasks, db: Session = Depends(get_db)
-) -> Outcome:
-    _require_email()
-    address = password_reset.reset_password(db, body.token, body.password)
-    if address is None:
-        raise _error(400, RESET_BAD_TOKEN_MESSAGE, RESET_BAD_TOKEN_DESCRIPTION)
-    background.add_task(password_reset.send_changed_notice, address)
-    return Outcome(message=RESET_DONE_MESSAGE, description=RESET_DONE_DESCRIPTION)
-
-
 @router.post("/google", response_model=TokenOut)
 def google_login(body: GoogleIn, db: Session = Depends(get_db)) -> TokenOut:
     if not settings.google_client_id or not settings.google_client_secret:
-        raise _error(503, "Google sign-in isn't configured", "Use your email and password for now.")
-    failed = _error(401, "Google sign-in failed", "Try again, or log in with your email.")
+        raise _error(503, "Google sign-in isn't configured", "Use a passkey, or try again later.")
+    failed = _error(401, "Google sign-in failed", "Try again, or use a passkey.")
     try:
         id_token = google_auth.exchange_code(body.code, body.code_verifier, body.redirect_uri)
         claims = google_auth.verify_id_token(id_token)
@@ -274,7 +126,7 @@ def google_login(body: GoogleIn, db: Session = Depends(get_db)) -> TokenOut:
     except google_auth.NotAllowlisted:
         raise _error(403, "Sign-ups are invite-only", "This email isn't on the invite list.") from None
     except google_auth.InactiveUser:
-        raise _error(401, "Incorrect email or password", "Check your details and try again.") from None
+        raise _error(401, "Google sign-in failed", "This account isn't active.") from None
     except IntegrityError:
         db.rollback()
         raise failed from None

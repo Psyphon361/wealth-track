@@ -52,7 +52,7 @@ let redirectingToLogin = false;
 function redirectToLogin(): void {
   if (typeof window === "undefined" || redirectingToLogin) return;
   const { pathname, search } = window.location;
-  if (pathname.startsWith("/login") || pathname.startsWith("/signup")) return;
+  if (pathname.startsWith("/login")) return;
   redirectingToLogin = true;
   const target = `/login?next=${encodeURIComponent(pathname + search)}`;
   // Full navigation on purpose: resets all client state after a lost session.

@@ -27,8 +27,8 @@ from app.models import (
     RecurringDeposit,
     Stock,
 )
+from tests.auth_helpers import bearer, sign_in
 
-PASSWORD = "a-long-password"
 FD = {
     "bank": "Scoped Bank", "principal": 100000, "rate": 7, "start_date": "2026-10-01",
     "compounding": "quarterly", "payout_type": "cumulative", "tenure_years": 1,
@@ -64,16 +64,15 @@ def client(auth_engine, auth_settings):
     app.dependency_overrides.clear()
 
 
-def _signup(client, email):
-    body = client.post("/api/auth/signup", json={"email": email, "password": PASSWORD}).json()
-    return {"Authorization": f"Bearer {body['access_token']}"}, body["user"]["id"]
+def _sign_in(engine, email):
+    user, pair = sign_in(engine, email)
+    return bearer(pair.access_token), user.id
 
 
 @pytest.fixture
-def users(client, auth_settings):
-    auth_settings.allowed_emails = ["a@example.com", "b@example.com"]
-    a, a_id = _signup(client, "a@example.com")
-    b, b_id = _signup(client, "b@example.com")
+def users(client, auth_engine):
+    a, a_id = _sign_in(auth_engine, "a@example.com")
+    b, b_id = _sign_in(auth_engine, "b@example.com")
     return a, a_id, b, b_id
 
 

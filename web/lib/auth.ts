@@ -3,6 +3,9 @@ export const ACCESS_COOKIE = "wt_access";
 export const REFRESH_COOKIE = "wt_refresh";
 export const OAUTH_COOKIE = "wt_oauth";
 export const AUTH_ERROR_COOKIE = "wt_auth_error";
+export const PASSKEY_COOKIE = "wt_passkey";
+/** The API's passkey challenge lasts 5 minutes. */
+export const PASSKEY_MAX_AGE_SECONDS = 5 * 60;
 export const ACCESS_MAX_AGE_SECONDS = 15 * 60;
 export const REFRESH_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 
@@ -19,7 +22,7 @@ export type CookieSetter = {
   delete: (name: string) => unknown;
 };
 
-function cookieOptions(maxAge: number) {
+export function cookieOptions(maxAge: number) {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

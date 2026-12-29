@@ -15,7 +15,7 @@ from app.models.mutual_fund import MutualFund
 from app.models.nps import Nps
 from app.models.nps_master import NpsMaster, NpsNavHistory, NpsNavHistorySync, NpsNavLatest
 from app.models.other import Other
-from app.models.password_reset_token import PasswordResetToken
+from app.models.passkey import Passkey, WebauthnChallenge
 from app.models.pf import Pf
 from app.models.recurring_deposit import RecurringDeposit
 from app.models.refresh_token import RefreshToken
@@ -51,7 +51,8 @@ __all__ = [
     "NpsNavHistorySync",
     "NpsNavLatest",
     "Other",
-    "PasswordResetToken",
+    "Passkey",
+    "WebauthnChallenge",
     "Pf",
     "RecurringDeposit",
     "RefreshToken",

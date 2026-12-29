@@ -4,27 +4,12 @@ import jwt
 
 from app.config import Settings
 from app.models.refresh_token import RefreshToken
-from app.models.user import User
 from app.services import auth
+from tests.auth_helpers import create_user
 
 
 def make_user(session, email="a@example.com"):
-    user = User(email=email, password_hash=auth.hash_password("correct horse"))
-    session.add(user)
-    session.commit()
-    return user
-
-
-def test_password_hash_and_verify():
-    hashed = auth.hash_password("correct horse")
-    assert hashed.startswith("$argon2id$")
-    assert auth.verify_password(hashed, "correct horse")
-    assert not auth.verify_password(hashed, "wrong")
-    assert not auth.needs_rehash(hashed)
-
-
-def test_verify_without_hash_is_false():
-    assert not auth.verify_password(None, "anything")
+    return create_user(session, email)
 
 
 def test_access_token_round_trip(db_session):
@@ -61,13 +46,6 @@ def test_email_validation_and_normalisation():
     for bad in ("foo", "foo@", "@example.com", "foo@example", "foo bar@example.com", "a@b@c.com"):
         assert not auth.is_valid_email(bad), bad
     assert not auth.is_valid_email("a" * 320 + "@example.com")
-
-
-def test_password_rules():
-    assert auth.password_error("x" * 9) == "Password must be at least 10 characters"
-    assert auth.password_error("x" * 10) is None
-    assert auth.password_error("x" * 128) is None
-    assert auth.password_error("x" * 129) == "Password must be at most 128 characters"
 
 
 def test_allowed_emails_parsed_from_comma_string():
@@ -117,14 +95,3 @@ def test_refresh_unknown_expired_and_revoked_are_invalid(db_session):
     fresh = auth.issue_token_pair(db_session, user)
     assert auth.revoke_family(db_session, fresh.refresh_token)
     assert auth.rotate_refresh(db_session, fresh.refresh_token) is None
-
-
-def test_rate_limit_counts_recent_failures_only(db_session):
-    now = datetime.now(UTC)
-    for _ in range(4):
-        auth.record_attempt(db_session, "a@example.com", False, now=now)
-    assert not auth.is_rate_limited(db_session, "a@example.com", now=now)
-    auth.record_attempt(db_session, "a@example.com", False, now=now)
-    assert auth.is_rate_limited(db_session, "a@example.com", now=now)
-    assert not auth.is_rate_limited(db_session, "other@example.com", now=now)
-    assert not auth.is_rate_limited(db_session, "a@example.com", now=now + timedelta(minutes=16))
