@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { ChevronDown, KeyRound, LogOut, Pencil } from "lucide-react";
+import { KeyRound, LogOut, Pencil } from "lucide-react";
 import { logout } from "@/app/actions/auth";
 import { EditNameDialog } from "@/components/edit-name-dialog";
 import { PasskeysDialog } from "@/components/passkeys-dialog";
@@ -46,7 +46,7 @@ export function UserMenu() {
     return (
       <div
         aria-hidden
-        className="h-8 w-12 shrink-0 rounded-lg border border-border bg-muted/60 animate-pulse motion-reduce:animate-none md:w-32"
+        className="h-9 w-12 shrink-0 rounded-lg border border-border bg-muted/60 animate-pulse motion-reduce:animate-none md:w-36"
       />
     );
   }
@@ -59,17 +59,16 @@ export function UserMenu() {
           <Button
             aria-label="Account menu"
             variant="secondary"
-            className="group/user-menu h-8 max-w-[220px] shrink-0 gap-2 rounded-lg border border-border bg-card/80 pl-1 pr-2 text-[13px] font-medium text-foreground hover:bg-accent data-popup-open:border-primary/45"
+            className={`h-9 max-w-[240px] shrink-0 gap-2 rounded-lg border border-border bg-card/80 pl-1.5 text-[13.5px] font-medium text-foreground hover:bg-accent data-popup-open:border-primary/45 ${fullName ? "pr-1.5 md:pr-3" : "pr-1.5"}`}
           />
         }
       >
-        <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/15 text-[11px] font-semibold text-primary">
+        <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/15 text-xs font-semibold text-primary">
           {initials(fullName, email)}
         </span>
         {fullName ? (
           <span className="hidden min-w-0 truncate md:inline">{fullName}</span>
         ) : null}
-        <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-popup-open/user-menu:rotate-180" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
@@ -81,7 +80,7 @@ export function UserMenu() {
             {fullName ? (
               <>
                 <span
-                  className="truncate text-[13px] font-medium text-foreground"
+                  className="truncate text-[13.5px] font-medium text-foreground"
                   title={fullName}
                 >
                   {fullName}
@@ -110,14 +109,14 @@ export function UserMenu() {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          className="px-2 py-1.5 text-[13px]"
+          className="px-2 py-1.5 text-[13.5px]"
           onClick={() => setEditing(true)}
         >
           <Pencil className="text-muted-foreground" />
           Edit Name
         </DropdownMenuItem>
         <DropdownMenuItem
-          className="px-2 py-1.5 text-[13px]"
+          className="px-2 py-1.5 text-[13.5px]"
           onClick={() => setPasskeys(true)}
         >
           <KeyRound className="text-muted-foreground" />
@@ -126,7 +125,7 @@ export function UserMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
-          className="px-2 py-1.5 text-[13px]"
+          className="px-2 py-1.5 text-[13.5px]"
           onClick={() => {
             clearSearchData();
             invalidateNetWorth();
