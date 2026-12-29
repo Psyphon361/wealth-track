@@ -24,11 +24,15 @@ export function proxy(request: NextRequest) {
   // Files from web/public (og.png, logo.svg, ...) are public.
   if (/\.[a-z0-9]+$/i.test(pathname)) return NextResponse.next();
 
-  // The landing page is public for everyone; /welcome is the old address.
+  // The landing page is for signed-out visitors; signed-in visitors go to the app.
+  // /welcome is the old address.
   if (pathname === "/welcome" || pathname.startsWith("/welcome/")) {
     return NextResponse.redirect(new URL("/", request.url), 308);
   }
-  if (pathname === "/") return NextResponse.next();
+  if (pathname === "/") {
+    if (hasRefresh) return NextResponse.redirect(new URL("/dashboard", request.url));
+    return NextResponse.next();
+  }
 
   // /signup is the old address; accounts are created by signing in.
   if (pathname === "/signup" || pathname.startsWith("/signup/")) {

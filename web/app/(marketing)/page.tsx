@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { AuthCta } from "@/components/landing/auth-cta";
 import { Features } from "@/components/landing/features";
 import { Hero } from "@/components/landing/hero";
 import { Nav } from "@/components/landing/nav";
+import { SignedOutCta } from "@/components/landing/signed-out-cta";
 
 export const metadata: Metadata = {
   title: "Wealth Tracker — all your wealth in one place",
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function LandingPage() {
   return (
     <>
-      <Nav cta={<AuthCta />} />
+      <Nav cta={<SignedOutCta />} />
       <main>
         <Hero />
         <Features />

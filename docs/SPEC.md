@@ -428,7 +428,7 @@ Reference checks: FD 100000 @ 7% quarterly, start 2025-10-24, 1y, on 2026-10-24 
 
 ### Landing page
 
-- Public page at `/` for everyone (`web/app/(marketing)/page.tsx`), no sidebar and no sign-in. Signed-in users see a single "Open app" button (to `/dashboard`) in the nav and hero instead of "Log in" / "Get started"; the cookie check is in a Suspense-wrapped server component so the page stays static. `/welcome` redirects permanently to `/`; signed-in users opening `/login` go to `/dashboard`, and the default post-login destination is `/dashboard`. Paths ending in a file extension (files in `web/public`) pass through.
+- Public landing page at `/` for signed-out visitors (`web/app/(marketing)/page.tsx`), no sidebar and no sign-in. Signed-in visitors opening `/` are redirected to `/dashboard` by `web/proxy.ts` (same refresh-cookie check as `/login`), so the landing page has no signed-in variant; its nav shows "Log in" / "Get started" (`components/landing/signed-out-cta.tsx`). `/welcome` redirects permanently to `/`; signed-in users opening `/login` go to `/dashboard`, and the default post-login destination is `/dashboard`. Paths ending in a file extension (files in `web/public`) pass through.
 - Sections, top to bottom: nav, hero, sample-data dashboard preview, 6 features with a one-line privacy note below, footer (`web/components/landing/`).
 - The dashboard preview uses made-up sample figures, not user data. The Holdings table hides its "Current" column below `sm`.
 - Aurora background (`aurora.tsx`) is pure CSS. Reduced motion freezes it.
