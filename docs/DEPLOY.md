@@ -21,7 +21,7 @@ openssl rand -hex 32   # use as API_KEY
 openssl rand -hex 32   # use as JWT_SECRET
 ```
 
-Keep both in a password manager. Your login password is chosen per account in the `app.jobs.users` CLI (see Auth rollout below), not stored as a deploy variable.
+Keep both in a password manager. Sign-in is by Google or a passkey, so there is no login password to set or store (see Auth rollout below).
 
 ## 3. Create the tables on the production branch
 
@@ -43,14 +43,11 @@ DATABASE_URL='<production direct connection string>' .venv/bin/alembic current
    - `DATABASE_URL` = Neon production **pooled** connection string (host contains `-pooler`, keep `?sslmode=require`).
    - `API_KEY` = the first secret from step 2.
    - `JWT_SECRET` = the second secret from step 2 (signs access tokens; sign-in fails without it).
-   - `ALLOWED_EMAILS` = comma-separated emails allowed to sign up (invite list), e.g. `you@example.com`.
+   - `ALLOWED_EMAILS` = comma-separated emails allowed to create an account by Google sign-in (invite list), e.g. `you@example.com`.
    - `CRON_SECRET` = a new value from `openssl rand -hex 32` (bearer token for the daily AMFI cron).
    - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` = from the Google client (section 5b). Without them the Google button says "isn't configured".
-   - Password reset mail (SPEC §7). Leave `EMAIL_BACKEND` unset in production (it then defaults to `smtp`).
-     - `WEB_BASE_URL` = the web app's https address, no trailing slash, e.g. `https://wealth-track-nu.vercel.app`. Reset links point here.
-     - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`.
-     - Gmail option: a dedicated Gmail account with 2-step verification on, and an app password for it (Google Account → Security → App passwords). `SMTP_HOST` = `smtp.gmail.com`, `SMTP_PORT` = `587`, `SMTP_USER` = that address, `SMTP_PASSWORD` = the app password, `EMAIL_FROM` = that address.
-     - If these are unset, the reset endpoints answer 503 "Password reset isn't available".
+   - `WEB_BASE_URL` = the web app's https address, no trailing slash, e.g. `https://wealth-track-nu.vercel.app`. Required for passkeys (SPEC §7 "Passkeys"): unset, the passkey endpoints answer 503 "Passkeys aren't available". Passkeys are bound to this domain, so a passkey added on the production address does not work on another domain (or on localhost), and changing this value means adding passkeys again.
+   - No mail variables are needed.
 4. Deploy. The function region is pinned to `iad1` by `api/vercel.json` (next to Neon us-east).
 5. Check (replace with your API URL):
 
@@ -72,7 +69,7 @@ curl -i https://<api-project>.vercel.app/api/dashboard # 401 Unauthorized
 
 ## 5b. Google sign-in setup (one-time)
 
-Optional. Email and password sign-in works without it. Steps in the Google Cloud Console:
+Google sign-in creates accounts (for emails on `ALLOWED_EMAILS`) and is the way in until a passkey is added. Steps in the Google Cloud Console:
 
 1. **OAuth consent screen:** user type **External**; app name `Wealth Tracker`; your support email; scopes `openid`, `email`, `profile` (no other scopes).
 2. **Publishing status:** in **Testing** mode only the listed test users can sign in, so add each allowlisted email (`ALLOWED_EMAILS`) as a test user. Or click **Publish app**.
@@ -141,7 +138,7 @@ Master links are re-linked by ISIN (stocks, bonds), issuer code (FD/RD) and sche
 ## 7. Smoke test
 
 1. Open the web URL → you are redirected to `/login`.
-2. Wrong password → "Incorrect email or password". Right email and password → Dashboard.
+2. "Continue with Google" with an allowlisted account → Dashboard. Then add a passkey from the account menu → Passkeys (on the production domain only).
 3. Add a holding → it appears on Portfolio and Dashboard.
 4. Log out (sidebar footer) → back to `/login`.
 
@@ -184,35 +181,31 @@ Manual run: **Actions → Dev data refresh → Run workflow**, then choose the j
 
 ## Auth rollout (one-time)
 
-Sign-in replaces the shared password. Migration `0010` adds users, refresh tokens and login attempts, and `user_id` on every holdings table. Do these steps in order:
+Sign-in is by Google or a passkey; there are no passwords. Migration `0010` adds users, refresh tokens and login attempts, and `user_id` on every holdings table; `0034` adds passkeys. Do these steps in order:
 
-1. **Set the secrets.** API project: `JWT_SECRET` and `ALLOWED_EMAILS` (your email). GitHub `production` environment: `OWNER_EMAIL` (your email).
-2. **Push to `main`.** The Action runs `alembic upgrade head` on prod, so the database reaches `0012` (`0010` adds auth, `0011` the FD/RD issuer master, `0012` Google sign-in). Existing holdings are assigned to the `OWNER_EMAIL` user, which is created without a password. The migration fails with a clear error if holdings exist and `OWNER_EMAIL` is unset.
-   - On a database with no holdings the migration does not create the owner. Use `create` in step 3 instead of `set-password`.
-3. **Set your password locally.** Use the production **pooled** connection string from `api/` (prod credentials stay with you). The command prompts for the password:
-
-```bash
-cd api && DATABASE_URL='<production pooled connection string>' .venv/bin/python -m app.jobs.users set-password --email <owner email>
-```
-
-4. **Log in** on the web project with that email and password. Your existing holdings should appear.
+1. **Set the secrets.** API project: `JWT_SECRET`, `ALLOWED_EMAILS` (your email), `WEB_BASE_URL` (for passkeys). GitHub `production` environment: `OWNER_EMAIL` (your email).
+2. **Push to `main`.** The Action runs `alembic upgrade head` on prod (`0010` adds auth, `0011` the FD/RD issuer master, `0012` Google sign-in, `0034` passkeys). Existing holdings are assigned to the `OWNER_EMAIL` user, which is created with no Google id yet. The migration fails with a clear error if holdings exist and `OWNER_EMAIL` is unset.
+3. **Sign in** on the web project with "Continue with Google" using your `OWNER_EMAIL` address. The owner's account is linked to that Google identity by email, and your existing holdings should appear.
+4. **Add a passkey** from the account menu → Passkeys, on the production domain. Adding needs a sign-in within the last 10 minutes; if the dialog says so, sign out, sign in with Google and try again.
 5. **Remove the old variables.** Web project: delete `APP_PASSWORD` and `SESSION_SECRET`, then redeploy.
 
 ## Day-to-day
 
 - Every push to `main` redeploys the web project automatically. Pushes touching `api/` first run migrations, then deploy the API via the GitHub Actions workflow (see above).
-- Change a user's password: `cd api && DATABASE_URL='<production pooled connection string>' .venv/bin/python -m app.jobs.users set-password --email <email>`.
-- Lock an account: the same command with `deactivate --email <email>`. Sign-in and token refresh stop at once. `list` shows all users.
+- Lock an account: `cd api && DATABASE_URL='<production pooled connection string>' .venv/bin/python -m app.jobs.users deactivate --email <email>`. Sign-in and token refresh stop at once. `list` shows all users.
+- End a user's sessions: the same with `revoke-sessions --email <email>` (their access tokens end within 15 minutes).
 - Rotate the API key: update `API_KEY` in **both** projects, then redeploy both.
-- Local development: `npm run dev` from the repo root. Sign-in is always required; create a local account with `cd api && .venv/bin/python -m app.jobs.users create --email <email>` (sets the password at the prompt; the allowlist is not checked here).
+- Local development: `npm run dev` from the repo root. Sign-in is always required: Google sign-in with an `ALLOWED_EMAILS` address (section 5b), then a passkey from the account menu (it is bound to `http://localhost:3000`). Test accounts: `cd api && .venv/bin/python -m app.jobs.users create --email <name>@example.test` (no password; the allowlist is not checked here). See AGENTS.md "Run locally".
 
 ## Troubleshooting
 
 | Symptom | Likely cause |
 |---|---|
 | Sign-in or refresh returns 500 | `JWT_SECRET` missing in the API project |
-| Sign-up says "Sign-ups are invite-only" | Email not in `ALLOWED_EMAILS` (API project) |
-| Owner gets "Incorrect email or password" after the rollout | No password set yet: run `set-password` (Auth rollout step 3) |
+| Google sign-in says "Sign-ups are invite-only" | Email not in `ALLOWED_EMAILS` (API project) |
+| "Google sign-in failed" with "This account isn't active." | The account is deactivated (`deactivate` CLI) |
+| "Passkeys aren't available" (503) | `WEB_BASE_URL` missing in the API project, or the web is opened on a different domain than the one passkeys were made on |
+| "Passkey sign-in failed" with a passkey you made | The passkey was made on another domain (passkeys are bound to `WEB_BASE_URL`), or it was removed |
 | "Google sign-in isn't configured" | `GOOGLE_CLIENT_ID` missing in the web project, or `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` missing in the API project (section 5b) |
 | Google shows `redirect_uri_mismatch` | The redirect URI in the Google client does not exactly match `<origin>/auth/google/callback` (section 5b) |
 | "Google email not verified" | The Google account's email is not verified |

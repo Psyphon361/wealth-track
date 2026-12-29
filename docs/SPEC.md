@@ -146,8 +146,7 @@ Base: required text non-empty ("Required"); numbers must parse ("Enter a valid n
 | O3 | Other `value_date` and `acquired_on` (optional) follow rules 7 and 8 | As rules 7 and 8 |
 | O4 | Other `acquired_on` can't be after `value_date` (422 on `acquired_on`; checked only when both dates are valid) | Purchase date can't be after the value date |
 | P | Payout FD cannot use `simple` | Choose a payout frequency |
-| A1 | Auth email (sign-up and login): trimmed, lower-cased, address shape, ≤ 320 chars | Enter a valid email address |
-| A2 | Sign-up password: 10–128 characters (login only requires non-empty, "Required") | Password must be at least 10 characters / Password must be at most 128 characters |
+| A1 | Auth email (`app.jobs.users` CLI): trimmed, lower-cased, address shape, ≤ 320 chars | Enter a valid email address |
 
 MF scheme picker: the form requires a scheme in picker mode; "Not listed? Enter manually" allows free text with a null `scheme_code`. When a code is set, the server snapshots `scheme_name` from the master.
 
@@ -326,12 +325,12 @@ Reference checks: FD 100000 @ 7% quarterly, start 2025-10-24, 1y, on 2026-10-24 
 - Errors always: `{message, description, detail}`. 422 → "Couldn't save — check the highlighted fields" + first field error ("Principal: Must be at most ₹100 crore"), `detail` = list of {loc,msg,type}. 422 on `GET /holdings/*` → "Invalid filters" + first error. 404 → "<Type> not found" / "It may have been deleted already." 401 → "Not authorised" / "Your session may have expired. Log in again." 500 → "Something went wrong on the server" (+ error class only). Other HTTP errors → "Request failed".
 - Next.js proxy's own errors use the same shape: 401 "Not logged in" / "Log in to continue." (no session cookies), 502 "Couldn't reach the server", 400 "Bad request".
 - Auth outcomes (`/api/auth/*`, details in §7):
-  - 201 signup → tokens + `user`; 200 login/refresh → tokens + `user`; 200 logout → "Logged out" / "You have been logged out."
-  - 403 signup → "Sign-ups are invite-only" / "This email isn't on the invite list."
-  - 409 signup → "An account with this email already exists" / "Log in instead."
-  - 401 login (unknown email and wrong password alike) → "Incorrect email or password" / "Check your details and try again."
-  - 429 login → "Too many attempts" / "Wait 15 minutes and try again."
-  - 422 on any `/api/auth/*` → "Check the highlighted fields" + first field error (rules A1, A2 in §2).
+  - 200 Google, passkey sign-in and refresh → tokens + `user`; 200 logout → "Logged out" / "You have been logged out."
+  - 403 Google sign-in → "Sign-ups are invite-only" / "This email isn't on the invite list."
+  - 401 passkey sign-in (any failure, same answer) → "Passkey sign-in failed" / "Try again, or continue with Google."
+  - 403 adding a passkey after a stale sign-in → "Sign in again to add a passkey" / "For your security, log out, sign in again, then add the passkey."
+  - 409 passkey (limit or duplicate), 404 passkey removal, 400 failed add, 503 not configured → the messages in §7 "Passkeys".
+  - 422 on `/api/auth/*` bodies → "Check the highlighted fields" + first field error (rule A1 in §2 for the CLI; name rules in §7).
   - 401 refresh, or any route with a missing/invalid/expired access token → "Not authorised" / "Your session may have expired. Log in again."
 
 ## 5. Web app
@@ -400,7 +399,7 @@ Reference checks: FD 100000 @ 7% quarterly, start 2025-10-24, 1y, on 2026-10-24 
     - Basis `transactions`: used when the stored `mf_transactions` (SPEC §8) have net units equal to the holding's units within 0.01. Cash flows: −amount on each purchase date, +amount on each redemption date, +current value on the NAV date (today when there is no NAV date).
     - Basis `purchase_date`: used otherwise, including all manual entries. Cash flows: −invested on the purchase date, +current value on the NAV date (or today).
     - Display: a row "XIRR" in the Holding section, right after "Purchase date", shows the signed % in `text-gain` / `text-loss`, with a muted note "from N transactions" (basis `transactions`) or "from purchase date" (basis `purchase_date`). It shows "—" when null. Shown for every holding, matured or not.
-- `/add` (gallery of asset-type tiles grouped Deposits / Market-linked / Other, each with an "N held" count from `/api/dashboard`; registry in `web/lib/asset-catalog.ts`), `/add/{fd|rd|stock|bond|mf|nps|gold|cash|pf|other}` (form for that type; back link to `/add`; save → `/portfolio/{type}` (that type's tab), cancel → `/add`; unknown type → 404; legacy `/add?type=x` redirects to `/add/x`), `/login`, `/signup` (both without the sidebar).
+- `/add` (gallery of asset-type tiles grouped Deposits / Market-linked / Other, each with an "N held" count from `/api/dashboard`; registry in `web/lib/asset-catalog.ts`), `/add/{fd|rd|stock|bond|mf|nps|gold|cash|pf|other}` (form for that type; back link to `/add`; save → `/portfolio/{type}` (that type's tab), cancel → `/add`; unknown type → 404; legacy `/add?type=x` redirects to `/add/x`), `/login` (without the sidebar).
 - Browser calls only same-origin `/api/*`; `app/api/[...path]/route.ts` forwards to `API_URL` with `X-API-Key`.
 - Sign-in is required everywhere, local dev included: `proxy.ts` redirects pages without the `wt_refresh` cookie to `/login?next=…`; cookies, refresh and the proxy rules are in §7. The top bar, right of the "Add asset" button, has an account menu (`web/components/user-menu.tsx`): a round avatar with the account's initials (from `GET /api/me`) opens a dropdown with the account header, "Edit Name" and "Log out". Initials: the first letters of the first and last words of the full name in capitals (one word: its first letter); with no name, the email's first letter. Header: with a name, the name over the email; without, "Signed in as <email>". See §7 Web for the Edit Name dialog.
 - MF form (`components/forms/scheme-picker.tsx`): scheme picker is a server search over `/api/master/mf`, showing AMC · Plan · Option and the latest NAV. Picking sets the name and category (category stays editable). "Not listed? Enter manually" switches to free text.
@@ -429,7 +428,7 @@ Reference checks: FD 100000 @ 7% quarterly, start 2025-10-24, 1y, on 2026-10-24 
 
 ### Landing page
 
-- Public page at `/` for everyone (`web/app/(marketing)/page.tsx`), no sidebar and no sign-in. Signed-in users see a single "Open app" button (to `/dashboard`) in the nav and hero instead of "Log in" / "Get started"; the cookie check is in a Suspense-wrapped server component so the page stays static. `/welcome` redirects permanently to `/`; signed-in users opening `/login` or `/signup` go to `/dashboard`, and the default post-login destination is `/dashboard`. Paths ending in a file extension (files in `web/public`) pass through.
+- Public page at `/` for everyone (`web/app/(marketing)/page.tsx`), no sidebar and no sign-in. Signed-in users see a single "Open app" button (to `/dashboard`) in the nav and hero instead of "Log in" / "Get started"; the cookie check is in a Suspense-wrapped server component so the page stays static. `/welcome` redirects permanently to `/`; signed-in users opening `/login` go to `/dashboard`, and the default post-login destination is `/dashboard`. Paths ending in a file extension (files in `web/public`) pass through.
 - Sections, top to bottom: nav, hero, sample-data dashboard preview, 6 features with a one-line privacy note below, footer (`web/components/landing/`).
 - The dashboard preview uses made-up sample figures, not user data. The Holdings table hides its "Current" column below `sm`.
 - Aurora background (`aurora.tsx`) is pure CSS. Reduced motion freezes it.
@@ -441,8 +440,9 @@ Reference checks: FD 100000 @ 7% quarterly, start 2025-10-24, 1y, on 2026-10-24 
 | api | `DATABASE_URL` | Neon pooled string (`postgresql://…?sslmode=require`; normalised to psycopg3) |
 | api | `API_KEY` | optional locally; required in production |
 | api | `CRON_SECRET` | production (`openssl rand -hex 32`); bearer token for `/api/cron/amfi` |
-| api | `JWT_SECRET` | required for sign-in (`openssl rand -hex 32`); signs access tokens; missing → login/refresh fail with 500 |
-| api | `ALLOWED_EMAILS` | comma-separated sign-up allowlist (case-insensitive); empty = nobody can sign up |
+| api | `JWT_SECRET` | required for sign-in (`openssl rand -hex 32`); signs access tokens; missing → sign-in and refresh fail with 500 |
+| api | `ALLOWED_EMAILS` | comma-separated invite list for accounts created by Google sign-in (case-insensitive); empty = nobody new can sign up |
+| api | `WEB_BASE_URL` | passkeys: the web app's origin (https in production, no trailing slash). Sets the passkey domain (§7 "Passkeys"). Unset on Vercel → passkeys answer 503; locally it defaults to `http://localhost:3000` |
 | api | `OWNER_EMAIL` | read only by migration 0010 (owner of pre-auth holdings; GitHub `production` secret in CI); not used at runtime |
 | api | `GOOGLE_CLIENT_ID` | Google sign-in (OAuth client, type Web application); with the secret below, else `/auth/google` → 503 |
 | api | `GOOGLE_CLIENT_SECRET` | Google sign-in; used only for the server-side code exchange |
@@ -454,14 +454,15 @@ Reference checks: FD 100000 @ 7% quarterly, start 2025-10-24, 1y, on 2026-10-24 
 
 ## 7. Auth
 
-Users sign in with email and password. Every holding belongs to one user.
+Users sign in with Google or with a passkey. There are no passwords. Accounts are created by Google sign-in (invite list), and passkeys are added afterwards from the account menu. Every holding belongs to one user.
 
-### Data (migration 0010)
+### Data (migrations 0010, 0012, 0031, 0034)
 
-- **`users`** (model `api/app/models/user.py`): id, email (unique, lower-cased, ≤ 320), password_hash (argon2id; NULL = no password set yet), google_sub (unique, nullable; migration 0012; Google's stable user id), full_name (nullable, up to 80 characters; migration 0031), password_changed_at (nullable; set by a password reset or `set-password`; migration 0034), is_active, last_login_at, created_at, updated_at.
+- **`users`** (model `api/app/models/user.py`): id, email (unique, lower-cased, ≤ 320), google_sub (unique, nullable; migration 0012; Google's stable user id), full_name (nullable, up to 80 characters; migration 0031), webauthn_handle (nullable, up to 64 bytes; migration 0034; the user's WebAuthn user handle), is_active, last_login_at, created_at, updated_at.
 - **`refresh_tokens`** (`refresh_token.py`): id, user_id (FK, ON DELETE CASCADE), family_id (shared by every token rotated from one sign-in), token_hash (SHA-256; the raw token is never stored), expires_at, revoked_at, replaced_at, created_at.
-- **`login_attempts`** (`login_attempt.py`): id, email, attempted_at, succeeded. Feeds the rate limit.
-- **`password_reset_tokens`** (`password_reset_token.py`, migration 0034): id, user_id (FK, ON DELETE CASCADE), token_hash (SHA-256; the raw token is never stored), expires_at, used_at, created_at. Rows older than 24 hours are deleted when a new link is requested.
+- **`login_attempts`** (`login_attempt.py`): id, email, attempted_at, succeeded. Left over from password sign-in; nothing writes it now.
+- **`passkeys`** (`api/app/models/passkey.py`, migration 0034): id, user_id (FK, ON DELETE CASCADE), credential_id (unique; the WebAuthn credential id, up to 1023 bytes), public_key, sign_count, transports, name (≤ 40), created_at, last_used_at (nullable; set on each passkey sign-in).
+- **`webauthn_challenges`** (same model file, migration 0034): id (random URL-safe string, the `challenge_id` the browser sends back), challenge (32 random bytes), purpose (`signin` or `register`), user_id (nullable; set for `register`), expires_at (5 minutes). A challenge is deleted when it is used; expired ones are deleted when a new one is made.
 - **Holdings:** `fixed_deposits`, `recurring_deposits`, `stocks`, `bonds`, `mutual_funds`, `gold_holdings`, `cash_holdings`, `pf_holdings`, `other_holdings` each have `user_id` (NOT NULL, FK → users, ON DELETE CASCADE).
 - Master tables (`mf_master`, `mf_nav_latest`, `mf_nav_history`, `stock_master`, `bond_master`, `gold_rate_latest`, `gold_rate_history`) stay global, with no `user_id`.
 
@@ -473,9 +474,13 @@ Users sign in with email and password. Every holding belongs to one user.
 
 ### Endpoints (`/api`)
 
-- `POST /auth/signup` `{email, password, full_name?}` → 201. `full_name` is optional: missing or blank is saved as no name; otherwise it is cleaned (see "Name" below). Email must be on `ALLOWED_EMAILS` (else 403); an existing email gives 409. Creates the user and signs in.
-- `POST /auth/login` `{email, password}` → 200. Unknown email and wrong password give the same 401. Rehashes the password if the hash parameters changed.
 - `POST /auth/google` `{code, code_verifier, redirect_uri}` → 200 token response. Called server-side by the web callback only (see "Sign in with Google"). Field errors are 422 with "Required", "Invalid code verifier" or "Invalid redirect URI".
+- `POST /auth/passkey/options` (no body) → 200 `{challenge_id, options}`. Starts a passkey sign-in (see "Passkeys"). Called server-side by the web (`startPasskeySignIn`).
+- `POST /auth/passkey/verify` `{challenge_id, credential}` → 200 token response. Called server-side by the web (`finishPasskeySignIn`).
+- `GET /auth/passkeys` (Bearer) → 200 list of `{id, name, created_at, last_used_at}`.
+- `POST /auth/passkeys/options` (Bearer) → 200 `{challenge_id, options}` to add a passkey. Needs a recent sign-in and a free slot (see "Passkeys").
+- `POST /auth/passkeys` (Bearer) `{challenge_id, credential, name}` → 201 `{message: "Passkey added", description: "You can now sign in with it.", passkey}`.
+- `DELETE /auth/passkeys/{id}` (Bearer) → 200 `{message: "Passkey removed", description: "Your other sessions were logged out."}`. Ends the user's other sessions; the session that removed it stays signed in.
 - `POST /auth/refresh` `{refresh_token}` → 200 with a new pair (old token rotated).
 - `POST /auth/logout` `{refresh_token}` → 200 "Logged out", whether or not the token is known. Revokes the token's whole family.
 - `GET /auth/me` (Bearer) → `{id, email, full_name}` (`full_name` null without a name).
@@ -485,58 +490,58 @@ Users sign in with email and password. Every holding belongs to one user.
 
 ### Tokens and limits
 
-- **Access token:** JWT, HS256 signed with `JWT_SECRET`, valid 15 minutes. Claims: `sub` (user id), `email`, `typ: access`, `iat`, `exp`, `pwc` (password version, see "Password reset"). Checked on every request; an inactive user gets 401, and so does a token whose `pwc` no longer matches the user's password. A token without `pwc` counts as 0, so it stays valid until the first password change.
+- **Access token:** JWT, HS256 signed with `JWT_SECRET`, valid 15 minutes. Claims: `sub` (user id), `email`, `typ: access`, `iat`, `exp`, `sid` (the refresh token family of the session), `auth_time` (when that sign-in happened; kept across refreshes, and the basis of the "recent sign-in" check for adding a passkey). Checked on every request; an inactive user gets 401.
 - **Refresh token:** opaque random string, valid 30 days, stored hashed. Every use rotates it. Reusing a rotated token within 60 s returns a fresh pair (covers parallel requests). Reusing it after 60 s revokes the whole family (assumed theft) and returns 401. Unknown, expired, revoked or inactive → 401.
-- **Rate limit:** 5 failed logins for one email within 15 minutes → 429 for that email. Successful logins do not count. Google sign-ins are not counted at all.
-- **Passwords:** argon2id. Sign-up requires 10–128 characters (rule A2 in §2).
+- **No password, no login lockout.** Google sign-ins and passkey sign-ins are not rate limited in the app.
+- **Known limit:** after a logout, a passkey removal or `revoke-sessions`, the other sessions' access tokens keep working until they expire (at most 15 minutes). Only the passkey routes check that the session is still live. Refresh stops at once. A refresh running at the same moment as a logout can still mint a new token.
 
 ### Sign in with Google
 
-- The "Continue with Google" button (`web/app/(auth)/auth-form.tsx`, on `/login` and `/signup`) links to `GET /auth/google/start?next=<path>`.
+- The "Continue with Google" button (`web/app/(auth)/auth-form.tsx`, on `/login`) links to `GET /auth/google/start?next=<path>`.
 - **Start** (`web/app/auth/google/start/route.ts`): creates a random `state` and PKCE `code_verifier`, stores both with `next` in the httpOnly cookie `wt_oauth` (path `/auth/google`, 10 min), and redirects to Google: scope `openid email profile`, `prompt=select_account`, `code_challenge_method=S256`. Redirect URI: `<APP_ORIGIN or request origin>/auth/google/callback`.
-- **Callback** (`web/app/auth/google/callback/route.ts`): fails if Google returned `error`, or if `code`/`state` is missing or `state` does not match the cookie. Otherwise it calls `POST /api/auth/google` server-side with `{code, code_verifier, redirect_uri}`. On success it sets `wt_access` and `wt_refresh` as for password sign-in and redirects to `next`. It always clears `wt_oauth`. Browsers never call the endpoint directly.
+- **Callback** (`web/app/auth/google/callback/route.ts`): fails if Google returned `error`, or if `code`/`state` is missing or `state` does not match the cookie. Otherwise it calls `POST /api/auth/google` server-side with `{code, code_verifier, redirect_uri}`. On success it sets `wt_access` and `wt_refresh` as for passkey sign-in and redirects to `next`. It always clears `wt_oauth`. Browsers never call the endpoint directly.
 - **API** (`api/app/services/google_auth.py`, `POST /auth/google`): exchanges the code at Google's token endpoint with `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and the verifier. It verifies the ID token against Google's JWKS (RS256; `aud` = `GOOGLE_CLIENT_ID`; `iss` = `accounts.google.com`; `exp`, 30 s leeway) and requires `email_verified` to be true.
-- **Account resolution:** same `google_sub` → sign in. Else an existing user with the same email → link it (sets `google_sub`; refused if the account is already linked to another Google identity). Else an email on `ALLOWED_EMAILS` → create the user with no password. Else 403. On sign-in, an account with no `full_name` gets one from the ID token's `name` claim (spaces collapsed, cut to 80 characters); an existing name is never overwritten. A deactivated account gets 401 "Incorrect email or password". Success returns the same token pair as the other endpoints.
-- Google-only accounts have no password. Set one with `cd api && .venv/bin/python -m app.jobs.users set-password --email <email>`.
+- **Account resolution:** same `google_sub` → sign in. Else an existing user with the same email → link it (sets `google_sub`; refused if the account is already linked to another Google identity). Else an email on `ALLOWED_EMAILS` → create the user. Else 403. On sign-in, an account with no `full_name` gets one from the ID token's `name` claim (spaces collapsed, cut to 80 characters); an existing name is never overwritten. A deactivated account gets 401 "Google sign-in failed" / "This account isn't active.". Success returns the same token pair as the other endpoints.
 - `web/proxy.ts` lets `/auth/google/start` and `/auth/google/callback` through without a session.
-- Errors: the web renders the API `message` and `description`, or the fallback below. The callback passes them to `/login` in the httpOnly cookie `wt_auth_error` (path `/`, 60 s), which the login and signup pages show inline. A network failure to the API shows "Couldn't reach the server".
+- Errors: the web renders the API `message` and `description`, or the fallback below. The callback passes them to `/login` in the httpOnly cookie `wt_auth_error` (path `/`, 60 s), which the login page shows inline. A network failure to the API shows "Couldn't reach the server".
 
 | Status | Message | Description | When |
 |---|---|---|---|
-| 503 | Google sign-in isn't configured | Use your email and password for now. | `GOOGLE_CLIENT_ID` (web) or `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (api) unset |
-| 401 | Google sign-in failed | Try again, or log in with your email. | State mismatch or missing cookie; code exchange or ID token check fails; account linked to another Google identity; database conflict. Also the web fallback. |
+| 503 | Google sign-in isn't configured | Use a passkey, or try again later. | `GOOGLE_CLIENT_ID` (web) or `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (api) unset |
+| 401 | Google sign-in failed | Try again, or use a passkey. | State mismatch or missing cookie; code exchange or ID token check fails; account linked to another Google identity; database conflict; deactivated account (its description is "This account isn't active."). Also the web fallback. |
 | 403 | Google email not verified | Verify your email with Google, then try again. | Google reports `email_verified` false |
-| 403 | Sign-ups are invite-only | This email isn't on the invite list. | New Google email not in `ALLOWED_EMAILS` (same text as email sign-up) |
-| 401 | Incorrect email or password | Check your details and try again. | Deactivated account (same text as email sign-in) |
+| 403 | Sign-ups are invite-only | This email isn't on the invite list. | New Google email not in `ALLOWED_EMAILS` |
 
-### Password reset
+### Passkeys
 
-Code: `api/app/routers/auth.py`, `api/app/services/password_reset.py`, `api/app/services/email.py`, `api/app/schemas/password_reset.py` (messages); web `web/app/(auth)/forgot-password*`, `web/app/(auth)/reset-password*`.
+Code: `api/app/routers/passkeys.py` (routes under `/auth`), `api/app/services/passkeys.py` (relying party, challenges, registration and sign-in checks), `api/app/schemas/passkeys.py` (bodies and messages, shared wording with `web/lib/passkeys.ts`), `api/app/models/passkey.py`; web `web/components/passkeys-dialog.tsx` (account menu "Passkeys"), the "Continue with a passkey" button in `web/app/(auth)/auth-form.tsx`, server actions `startPasskeySignIn` and `finishPasskeySignIn` in `web/app/actions/auth.ts`.
 
-- **`POST /auth/forgot-password` `{email}`** → 200 `{message: "Check your email", description: "If an account exists for that address, we've sent a reset link. It expires in 30 minutes."}`. The same answer whether or not the account exists, is active, or a limit was hit. A malformed email → 422 "Enter a valid email address". The mail is sent after the response.
-- **`POST /auth/reset-password` `{token, password}`** → 200 `{message: "Password updated", description: "Log in with your new password."}`. A link that is unknown, expired, used or belongs to a deactivated account → 400 "This reset link is invalid or has expired" / "Request a new one.". A token longer than 200 characters → 422 with the same message. The password follows the sign-up rules (422 "Password must be at least 10 characters" / "Password must be at most 128 characters"). A reset does not sign the user in.
-- **Not configured:** both endpoints → 503 "Password reset isn't available" / "Try again later." when `email.is_configured()` is false: `WEB_BASE_URL` unset, `EMAIL_BACKEND` `smtp` without `SMTP_HOST` or `EMAIL_FROM`, a non-https `WEB_BASE_URL` on Vercel, or the `console` backend on Vercel. `EMAIL_BACKEND=console` prints the mail to the server log (local only).
-- **Token:** 32 random bytes, URL-safe. Only the SHA-256 hash is stored. Valid 30 minutes and single use. The mail link is `<WEB_BASE_URL>/reset-password#token=<token>`: the token sits in the URL fragment, so it is not sent in the page request. The page reads it and removes it from the address bar.
-- **Limits** (per account): 3 links per hour and 5 per 24 hours. Over a limit the endpoint gives the same 200 answer and sends no mail. A 100-per-24-hours cap applies across all accounts; it is a soft cap, because the count is not serialised between users (the lock is per user).
-- **What a reset does** (`auth.set_new_password`, one transaction): sets the new password (argon2id) and `password_changed_at`; revokes every refresh token of the account, rotated ones included; spends every unused link of the account; deletes the account's failed login attempts, which lifts the 15-minute login lockout. Access tokens end at once because their `pwc` claim no longer matches. Then a notice mail "Your password was changed" goes to the address. The mail is sent by SMTP from `EMAIL_FROM`; a mail failure is logged by class name only and never fails the request.
-- **Lock order:** the user row first (`auth.lock_user`, `FOR NO KEY UPDATE`), then the token rows. `rotate_refresh` and login take the same user lock; login checks the password again under it, so a reset and a refresh or login cannot interleave.
-- **Web:** `/forgot-password` (field "Email", button "Send reset link", pending "Sending…"; linked from the login page as "Forgot password?"). `/reset-password` reads the token from the fragment, then shows the new-password form with the sign-up rules and shows the API message on success. Both pages are public: `proxy.ts` lets `/reset-password` through with or without a session; `/forgot-password` redirects to `/dashboard` when signed in, as `/login` does.
-- **Known limits:**
-  - Response time can reveal whether an account exists (a known address does database work and queues a mail). Accepted while sign-up is invite-only; fix it with open sign-up (AGENTS and `docs/launch/CHECKLIST.md`, section C).
-  - A Google sign-in already in flight when a reset runs is not affected: it issues its tokens after the reset, so they stay valid.
-  - The CLI `set-password` ends sessions and reset links like a reset, but does not clear the login lockout.
-  - A refresh running at the same moment as a logout can still mint a new token.
+- **Relying party** (`relying_party()`): from `WEB_BASE_URL` only, never from the request. The host is the RP id and the scheme and host (plus a non-default port) the origin. Unset → 503 "Passkeys aren't available" / "Continue with Google instead." on Vercel; locally it defaults to `http://localhost:3000`. A non-https `WEB_BASE_URL` on Vercel is not checked here, so set it to the https address.
+- **Passkeys are bound to the domain.** A passkey made on the production web address does not work on `localhost` or another domain, and the reverse. Changing `WEB_BASE_URL` to a new domain means adding passkeys again there.
+- **Sign in:** the web asks `POST /auth/passkey/options` and passes the browser's answer to `POST /auth/passkey/verify`. The challenge is single use and expires after 5 minutes (the browser keeps `challenge_id` in an httpOnly cookie). Discoverable credentials are required and user verification is required. The credential must match a passkey of an active user; the sign count is checked and `last_used_at` is set. Success returns the normal token pair, with `auth_time` set to now. Every failure (unknown credential, bad or reused challenge, inactive user, bad signature) gives the same 401 "Passkey sign-in failed" / "Try again, or continue with Google.".
+- **Add a passkey** (signed in): `POST /auth/passkeys/options` then `POST /auth/passkeys`. Only after a sign-in within the last 10 minutes (`auth_time`); otherwise 403 "Sign in again to add a passkey" / "For your security, log out, sign in again, then add the passkey.". Limit 10 passkeys per account: 409 "You already have 10 passkeys" / "Remove one before adding another.". The same credential already on any account: 409 "This passkey is already added" / "Use a different device or password manager.". A failed, expired or reused ceremony: 400 "Couldn't add the passkey" / "The request failed or expired. Try again.". The name is required and at most 40 characters after cleaning (spaces collapsed): "Enter a name" / "Name is too long (40 characters at most)". Success: 201 "Passkey added" / "You can now sign in with it.".
+- **List and remove:** `GET /auth/passkeys` lists the account's passkeys. `DELETE /auth/passkeys/{id}` for a passkey of another account, or a removed one, is 404 "Passkey not found" / "It may have been removed already.". Removing a passkey ends every other session of the account (refresh tokens revoked, keeping the current family) and returns "Passkey removed" / "Your other sessions were logged out.". Removing the last passkey does not lock the account out; the Google sign-in still works.
+- **Adding and removing are not in the admin CLI.** A user with no passkey signs in with Google.
+
+### Accounts CLI
+
+`cd api && .venv/bin/python -m app.jobs.users create|deactivate|list|revoke-sessions|issue-session --email <email>` (`--email` is needed for all but `list`):
+
+- `create`: adds an account with no Google id and no passkey; it is signed in later by Google (the allowlist is not checked here).
+- `deactivate`: sign-in and refresh stop at once.
+- `revoke-sessions`: revokes every refresh token of the account; its access tokens end within 15 minutes.
+- `issue-session`: prints a fresh refresh token for an existing account whose email ends in `@example.test`, for local browser testing only. It refuses on Vercel and unless `WEB_BASE_URL` is on `localhost` or `127.0.0.1`.
+- `list`: id, email, active or inactive, whether Google is linked, passkey count, last login.
 
 ### Web
 
-- Cookies `wt_access` (15 min) and `wt_refresh` (30 days): httpOnly, SameSite=Lax, path `/`, Secure in production. Set by the login and signup server actions (`web/app/actions/auth.ts`) from the API response; the browser never reads the tokens.
-- `web/proxy.ts`: pages without `wt_refresh` redirect to `/login?next=<path>`. `/login`, `/signup` and `/forgot-password` with a `wt_refresh` cookie redirect to `/dashboard`. `/api/*` without `wt_refresh` returns 401 "Not logged in".
-- `web/app/api/[...path]/route.ts`: sends `Authorization: Bearer` from `wt_access`. It refreshes proactively when the access token is missing, unreadable or expires within 30 s, and otherwise refreshes once on an upstream 401 and retries. Refreshed cookies go on the response. If refresh fails, it returns 401 "Not authorised" and clears both cookies. It also maps `GET /api/me` and `PATCH /api/me` to `/api/auth/me` (other methods on it are 404).
+- Cookies `wt_access` (15 min) and `wt_refresh` (30 days): httpOnly, SameSite=Lax, path `/`, Secure in production. Set by the server actions (`web/app/actions/auth.ts`, passkey sign-in and logout) and the Google callback, from the API response; the browser never reads the tokens.
+- `web/proxy.ts`: pages without `wt_refresh` redirect to `/login?next=<path>`. `/login` with a `wt_refresh` cookie redirects to `/dashboard`. `/signup` (the old sign-up address) redirects to `/login`, keeping `next`. `/api/*` without `wt_refresh` returns 401 "Not logged in".
+- `web/app/api/[...path]/route.ts`: sends `Authorization: Bearer` from `wt_access`. It refreshes proactively when the access token is missing, unreadable or expires within 30 s, and otherwise refreshes once on an upstream 401 and retries. Refreshed cookies go on the response. If refresh fails, it returns 401 "Not authorised" and clears both cookies. It also maps `GET /api/me` and `PATCH /api/me` to `/api/auth/me` (other methods on it are 404), and `GET` and `POST /api/passkeys`, `POST /api/passkeys/options` and `DELETE /api/passkeys/{id}` to the `/api/auth/passkeys*` routes (other methods are 404).
 - The browser cannot call `/api/auth/*` directly: the route handler returns 404 for it (auth goes through the server actions only).
-- `/login`, `/signup`, `/forgot-password` and `/reset-password` are the only auth pages. `next` is honoured only for same-origin relative paths. Log out (account menu in the top bar) revokes the refresh family and clears both cookies, then goes to `/login`.
-- The login and sign-up password fields have a show/hide (eye) toggle.
-- Sign-up has an optional "Full Name (Optional)" field (`app/(auth)/auth-form.tsx`), checked with the name rules above when filled; the signup action sends `full_name` only when it is not blank, and shows an API 422 on that field.
-- Account menu (`components/user-menu.tsx`): the avatar shows the initials (SPEC §5), the header shows the name over the email (or "Signed in as <email>" without a name), and "Edit Name" opens the Your Name dialog (`components/edit-name-dialog.tsx`): a "Full Name" field with the shared rules inline, a pending state while saving, `PATCH /api/me` through `apiPatch` (`lib/api.ts`), the toast text from the API response, and the menu updates with the saved name.
+- `/login` is the only auth page (`app/(auth)/login/`, with `auth-form.tsx`: "Continue with Google" and "Continue with a passkey", each with a pending label). `next` is honoured only for same-origin relative paths. Log out (account menu in the top bar) revokes the refresh family and clears both cookies, then goes to `/login`.
+- Accounts have no sign-up form. The first Google sign-in creates the account (if allowlisted) and fills the name from Google when it has one; the name can be changed later with Edit Name.
+- Account menu (`components/user-menu.tsx`): the avatar shows the initials (SPEC §5), the header shows the name over the email (or "Signed in as <email>" without a name), and "Passkeys" opens `components/passkeys-dialog.tsx` (lists the passkeys with their dates; add one with a name; remove one with a confirm step, which ends the other sessions), and "Edit Name" opens the Your Name dialog (`components/edit-name-dialog.tsx`): a "Full Name" field with the shared rules inline, a pending state while saving, `PATCH /api/me` through `apiPatch` (`lib/api.ts`), the toast text from the API response, and the menu updates with the saved name.
 
 ## 8. CAS import (mutual funds)
 

@@ -27,8 +27,8 @@ Tick a box by changing `[ ]` to `[x]`. Strategy and decisions: [STRATEGY.md](STR
 - [ ] Region decision: Neon has no Mumbai region; if moving, move API and DB together (Singapore)
 
 ## C. Launch hardening (build)
-- [x] **1. Password reset** (built and committed locally; prod env vars and push pending, see DEPLOY §4)
-- [ ] Open signup: replace the ALLOWED_EMAILS invite list, add email verification, rate limits on signup and login
+- [x] **1. Passkeys + Google sign-in (no passwords)** (built and committed locally, not pushed; prod `WEB_BASE_URL` and push pending, see DEPLOY §4 and SPEC §7)
+- [ ] Open signup: replace the ALLOWED_EMAILS invite list and add rate limits on signup (no email verification needed: Google verifies the email)
 - [ ] Signup consent checkbox and age gate (DPDP)
 - [ ] Self-serve account deletion (only an admin CLI `deactivate` exists today)
 - [ ] Data export for the user

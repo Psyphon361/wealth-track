@@ -98,7 +98,7 @@ Verified only via API/curl or build: RD/bond/MF save through the UI, per-field v
 - GitHub: https://github.com/Psyphon361/wealth-track (`origin`, branch `main`). Check `git log origin/main..main` for unpushed commits. As of 2026-10-27, unpushed: `49eeb0c`, `79f548f`, `c14bd87` (bond master enrichment; migrations 0008 and 0009 run on prod via the GitHub Action when pushed). Push only with the user's OK.
 - Vercel: user created two projects (root `api/` and root `web/`). Web is live at https://wealth-track-nu.vercel.app — login gate works (unauthenticated `/api/dashboard` → 401, `/` → redirect to /login).
 - Production (as of 2026-10-25): migrations ran via the GitHub Action; the production DB is at `0005` (it had been at `0002`, so `0003` is now applied too). `CRON_SECRET` is set. The first AMFI import succeeded (14412 schemes, 8821 active) and the daily cron (22:00 IST) is live. The earlier 404 on `/api/dashboard` after login was fixed. GitHub secrets (`PROD_DATABASE_URL` as a `production` environment secret, `VERCEL_API_DEPLOY_HOOK` as a repository secret) and the Vercel deploy hook are configured.
-- Auth rollout pending: the production database is not at `0010` yet, and the web project still has `APP_PASSWORD` and `SESSION_SECRET`. Steps (secrets, push, `set-password`, login, remove the old variables) are in `docs/DEPLOY.md` → "Auth rollout (one-time)".
+- Auth rollout pending: the production database is not at `0010` yet, and the web project still has `APP_PASSWORD` and `SESSION_SECRET`. Steps (secrets, push, Google sign-in, passkey, remove the old variables) are in `docs/DEPLOY.md` → "Auth rollout (one-time)".
 
 ## Data
 
@@ -148,11 +148,10 @@ Verified only via API/curl or build: RD/bond/MF save through the UI, per-field v
 ## Next (auth)
 
 - Auth step 2 is built and verified with a real Google OAuth client (2026-10-31).
-- Auth step 3: password reset is built (migration 0034, SPEC §7) but not pushed. Prod needs the mail variables in the API project (DEPLOY §4: `WEB_BASE_URL`, `SMTP_*`, `EMAIL_FROM`) before reset works there. Email verification is still open.
+- Auth step 3: passkeys are built (migration 0034: passkeys and webauthn_challenges; SPEC §7 "Passkeys"), not pushed. Passwords are gone: password login, sign-up and password reset were removed (commit `37862b8`), so there is no mail to set up. Accounts are created by Google sign-in (invite list); passkeys are added from the account menu and sign in from `/login`. Prod needs `WEB_BASE_URL` in the API project (DEPLOY §4) before passkeys work there; passkeys are bound to that domain.
 
 ## Next (backlog the user asked to keep)
 
-- Password reset and email verification (research an email provider later; same as auth step 3).
 - Pruning NAV history of unheld schemes (see Deferred).
 - Stock/bond import from CDSL/NSDL CAS or broker tradebooks: parked. CDSL/NSDL statements have no buy price or date; tradebooks need one parser per broker and miss splits/bonuses. Don't re-offer unless the user raises it.
 
