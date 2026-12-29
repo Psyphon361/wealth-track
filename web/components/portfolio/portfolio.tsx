@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
@@ -15,7 +15,7 @@ import { markHoldingsChanged } from "@/lib/holdings-cache";
 import { formatINR, formatIstDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { AssetType, HoldingRow, HoldingsSummary } from "@/lib/types";
-import { addLabel as addLabelFor, refreshAssetTabCounts } from "./asset-tabs";
+import { addLabel as addLabelFor } from "@/lib/portfolio-nav";
 import { isDeleteBlocked } from "@/lib/delete-guard";
 import { DeleteDialog, type DeleteTarget } from "./delete-dialog";
 import { EditDialog } from "./edit-dialog";
@@ -156,13 +156,6 @@ function TypedPortfolio<TRow extends HoldingRow>({
     () => new Set<number>(),
   );
   const addLabel = addLabelFor(config.type);
-  const count = q.data
-    ? q.data.summary.count + q.data.summary.closed_count
-    : undefined;
-
-  useEffect(() => {
-    if (count !== undefined) refreshAssetTabCounts();
-  }, [count]);
 
   const onEdit = useCallback((row: TRow) => setEditing(row), []);
   const onDelete = useCallback(

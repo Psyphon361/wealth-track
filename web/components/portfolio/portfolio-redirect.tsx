@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { apiGet, toApiMessage, type ApiMessage } from "@/lib/api";
 import type { DashboardResponse } from "@/lib/types";
-import { TAB_ORDER } from "./asset-tabs";
+import { NAV_ORDER } from "@/lib/portfolio-nav";
 import { TableSkeleton } from "./grid/data-table";
 
 /** Sends /portfolio to the first asset type that has holdings. */
@@ -19,7 +19,7 @@ export function PortfolioRedirect() {
     apiGet<DashboardResponse>("/dashboard")
       .then((res) => {
         if (cancelled) return;
-        const first = TAB_ORDER.find((t) =>
+        const first = NAV_ORDER.find((t) =>
           res.by_type.some((r) => r.type === t && r.count > 0),
         );
         router.replace(`/portfolio/${first ?? "fd"}`);
