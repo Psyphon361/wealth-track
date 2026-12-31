@@ -589,6 +589,8 @@ class CashRead(CashBase, _Read):
 
 PF_KIND_ERROR = "Choose an account type"
 PPF_OPENED_ERROR = "Enter the opening date"
+PF_BACKDATE_RECURRING_ERROR = "Use Edit to set an earlier balance date when recurring contributions are on"
+PF_CONTRIBUTED_MAX_ERROR = "Total deposited would exceed ₹100 crore; use Edit to update it"
 PF_KINDS = ("epf", "vpf", "ppf")
 
 PfKind = Annotated[
@@ -613,19 +615,22 @@ class PfCreate(_Create, PfBase):
     balance_date: TradeDate
     interest_rate: FdRate
     contributed: Money | None = None
+    monthly_contribution: Money | None = None
     opened_on: TradeDate | None = None
 
     @model_validator(mode="after")
     def _opened_rule(self):
         if self.kind != "ppf":
             self.opened_on = None
-        elif self.opened_on is None:
-            _field_error(self, "opened_on", PPF_OPENED_ERROR)
+        else:
+            self.monthly_contribution = None
+            if self.opened_on is None:
+                _field_error(self, "opened_on", PPF_OPENED_ERROR)
         return self
 
 
 class PfRead(PfBase, _Read):
-    pass
+    monthly_contribution: Dec | None = None
 
 
 # --- Other (manually valued) -------------------------------------------------

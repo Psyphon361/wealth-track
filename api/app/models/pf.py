@@ -19,6 +19,14 @@ class Pf(TimestampedMixin, Base):
             "contributed IS NULL OR contributed >= 0",
             name="ck_pf_holdings_contributed_nonnegative",
         ),
+        CheckConstraint(
+            "monthly_contribution IS NULL OR monthly_contribution > 0",
+            name="ck_pf_holdings_monthly_contribution_positive",
+        ),
+        CheckConstraint(
+            "monthly_contribution IS NULL OR kind IN ('epf', 'vpf')",
+            name="ck_pf_holdings_monthly_contribution_kind",
+        ),
     )
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
@@ -28,4 +36,5 @@ class Pf(TimestampedMixin, Base):
     balance_date: Mapped[date]
     interest_rate: Mapped[Decimal] = mapped_column(Numeric(6, 3))
     contributed: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    monthly_contribution: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
     opened_on: Mapped[date | None]

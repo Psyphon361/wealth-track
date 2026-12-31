@@ -85,7 +85,7 @@ def make_pf(**kw):
 
     fields = dict(
         name="Test EPF", kind="epf", balance=Decimal("100000"), balance_date=date(2025, 10, 24),
-        interest_rate=Decimal("8.25"), contributed=None, opened_on=None,
+        interest_rate=Decimal("8.25"), contributed=None, opened_on=None, monthly_contribution=None,
     )  # fmt: skip
     fields.update(kw)
     return _base(**fields)
