@@ -35,10 +35,23 @@ export function tickLabel(iso: string, range: NetWorthRange): string {
 
 /**
  * Explicit x ticks: first point date of each month (6M/1Y), widened to
- * quarters/years for long All ranges so there are at most ~8. Undefined for 1M.
+ * quarters/years for long All ranges so there are at most ~8. Smaller tick
+ * limits sample evenly, including the first and last candidate dates.
  */
-export function pickTicks(dates: string[], range: NetWorthRange): string[] | undefined {
-  if (range === "1m" || dates.length === 0) return undefined;
+export function pickTicks(dates: string[], range: NetWorthRange, maxTicks = 8): string[] | undefined {
+  if (dates.length === 0) return undefined;
+  const sample = (candidates: string[]): string[] => {
+    const unique = [...new Set(candidates)];
+    if (maxTicks <= 0) return [];
+    if (unique.length <= maxTicks) return unique;
+    if (maxTicks === 1) return unique.slice(0, 1);
+    return Array.from({ length: maxTicks }, (_, i) =>
+      unique[Math.round(i * (unique.length - 1) / (maxTicks - 1))],
+    );
+  };
+  if (range === "1m") {
+    return maxTicks < 8 && dates.length > maxTicks ? sample(dates) : undefined;
+  }
   const firstOf = (keyOf: (y: number, m: number) => string): string[] => {
     const seen = new Set<string>();
     const out: string[] = [];
@@ -62,6 +75,7 @@ export function pickTicks(dates: string[], range: NetWorthRange): string[] | und
       if (ticks.length > 8) ticks = firstOf((y) => `${y}`);
     }
   }
+  if (maxTicks < 8) return sample(ticks);
   // Thin evenly if still too many (e.g. 1Y monthly = 12-13).
   if (ticks.length > 8) {
     const step = Math.ceil(ticks.length / 8);

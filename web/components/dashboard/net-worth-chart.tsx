@@ -1,6 +1,7 @@
 "use client";
 
 import { usePrivacyHidden } from "@/lib/privacy";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 import { useEffect, useState } from "react";
 import { Area, AreaChart, CartesianGrid, Line, XAxis, YAxis } from "recharts";
@@ -258,6 +259,7 @@ function ChartBody({
   fill?: boolean;
 }) {
   usePrivacyHidden();
+  const isMobile = useIsMobile();
   if (!shown && loading) {
     return (
       <Skeleton
@@ -312,10 +314,11 @@ function ChartBody({
             tickLine={false}
             axisLine={false}
             tickMargin={8}
-            minTickGap={44}
+            minTickGap={isMobile ? 36 : 44}
             ticks={pickTicks(
               shown.points.map((p) => p.date),
               shown.range,
+              isMobile ? 4 : 8,
             )}
             interval="preserveStartEnd"
             tickFormatter={(v: string) => tickLabel(v, shown.range)}

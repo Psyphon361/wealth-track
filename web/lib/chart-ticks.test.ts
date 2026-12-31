@@ -48,6 +48,26 @@ describe("pickTicks", () => {
       "2026-12-01",
     ]);
   });
+  it.each([
+    ["1m", "2026-09-01", 30, "2026-09-01", "2026-09-30"],
+    ["6m", "2026-01-01", 180, "2026-01-01", "2026-06-01"],
+    ["1y", "2026-01-01", 365, "2026-01-01", "2026-12-01"],
+    ["all", "2025-10-01", 457, "2025-10-01", "2026-12-01"],
+    ["all", "2020-01-01", 365 * 6, "2020-01-01", "2025-01-01"],
+  ] as const)("thins mobile %s ticks from %s", (range, start, n, first, last) => {
+    const ticks = pickTicks(days(start, n), range, 4)!;
+    expect(ticks).toHaveLength(4);
+    expect(new Set(ticks).size).toBe(ticks.length);
+    expect(ticks).toEqual([...ticks].sort());
+    expect(ticks[0]).toBe(first);
+    expect(ticks.at(-1)).toBe(last);
+  });
+  it("samples evenly and deduplicates daily ticks on mobile", () => {
+    const dates = days("2026-09-01", 30);
+    expect(pickTicks([dates[0], ...dates, dates[29]], "1m", 4)).toEqual([
+      "2026-09-01", "2026-09-11", "2026-09-20", "2026-09-30",
+    ]);
+  });
 });
 
 describe("isStale", () => {
