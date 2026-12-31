@@ -59,6 +59,7 @@ export const stockConfig: GridConfig<StockItem> = {
   ],
   statusTabs: true,
   columnLabels: labels,
+  defaultHidden: ["exchange", "broker", "avg_buy_price", "buy_date"],
   rowName,
   createColumns: (handlers) => [
     kit.primary(

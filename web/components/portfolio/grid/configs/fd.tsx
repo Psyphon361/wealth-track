@@ -85,6 +85,7 @@ export const fdConfig: GridConfig<FixedDepositItem> = {
   ],
   statusTabs: true,
   columnLabels: labels,
+  defaultHidden: ["compounding", "start_date"],
   rowName,
   createColumns: (handlers) => [
     kit.primary(

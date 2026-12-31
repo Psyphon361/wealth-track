@@ -76,6 +76,8 @@ export interface GridConfig<TRow extends HoldingRow> {
   statusTabs?: boolean;
   /** Labels for headers and the Columns menu, by column id. */
   columnLabels: Record<string, string>;
+  /** Hideable columns omitted until the user enables them. */
+  defaultHidden?: string[];
   createColumns: (handlers: RowHandlers<TRow>) => GridColumn<TRow>[];
   rowName: (row: TRow) => string;
   renderEditForm: (row: TRow, onSaved: () => void) => ReactNode;

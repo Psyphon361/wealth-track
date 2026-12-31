@@ -59,6 +59,7 @@ export const rdConfig: GridConfig<RecurringDepositItem> = {
   ],
   statusTabs: true,
   columnLabels: labels,
+  defaultHidden: ["start_date"],
   rowName,
   createColumns: (handlers) => [
     kit.primary(

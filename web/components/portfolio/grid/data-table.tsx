@@ -37,13 +37,15 @@ import {
 } from "./use-holdings-query";
 
 const SKELETON_ROWS = 5;
+const STICKY_ACTIONS =
+  "sticky right-0 z-10 bg-card/95 backdrop-blur-xs shadow-[-8px_0_12px_-10px_rgba(0,0,0,0.65)]";
 
-const storageKey =(type: string) => `wt.portfolio.columns.${type}`;
+const storageKey = (type: string) => `wt.portfolio.columns.${type}`;
 
-/** Saved visibility, limited to known, hideable columns (new columns stay visible). */
+/** Saved boolean overrides, optionally limited to this tab's hideable columns. */
 function readVisibility(
   type: string,
-  hideable: ReadonlySet<string>,
+  hideable?: ReadonlySet<string>,
 ): ColumnVisibilityState {
   try {
     const raw = window.localStorage.getItem(storageKey(type));
@@ -54,7 +56,7 @@ function readVisibility(
     }
     const out: ColumnVisibilityState = {};
     for (const [k, v] of Object.entries(parsed)) {
-      if (typeof v === "boolean" && hideable.has(k)) out[k] = v;
+      if (typeof v === "boolean" && (!hideable || hideable.has(k))) out[k] = v;
     }
     return out;
   } catch {
@@ -69,7 +71,9 @@ function sameVisibility(a: ColumnVisibilityState, b: ColumnVisibilityState) {
 
 function writeVisibility(type: string, v: ColumnVisibilityState) {
   try {
-    window.localStorage.setItem(storageKey(type), JSON.stringify(v));
+    // The other status tab may have saved preferences for columns absent here.
+    const merged = { ...readVisibility(type), ...v };
+    window.localStorage.setItem(storageKey(type), JSON.stringify(merged));
   } catch {
     // storage unavailable; visibility just won't persist
   }
@@ -131,25 +135,36 @@ export function HoldingsGrid<TRow extends HoldingRow>({
   onEdit: (row: TRow) => void;
   onDelete: (row: TRow) => void;
 }) {
-  const [visibility, setVisibility] = useState<ColumnVisibilityState>({});
   const closedTab = filters.closed;
   const columns = useMemo(() => {
     const all = config.createColumns({ onEdit, onDelete });
     return closedTab ? withClosedColumns(all) : all;
   }, [config, onEdit, onDelete, closedTab]);
 
-  // Apply the saved value after mount (avoids an SSR hydration mismatch).
-  useEffect(() => {
+  const hideable = useMemo(() => {
     const hideable = new Set<string>();
     for (const col of columns) {
       const id = col.id;
       if (id && col.enableHiding !== false) hideable.add(id);
     }
-    const saved = readVisibility(config.type, hideable);
+    return hideable;
+  }, [columns]);
+  const defaults = useMemo<ColumnVisibilityState>(() => {
+    const defaults: ColumnVisibilityState = {};
+    for (const id of config.defaultHidden ?? []) {
+      if (hideable.has(id)) defaults[id] = false;
+    }
+    return defaults;
+  }, [config.defaultHidden, hideable]);
+  const [visibility, setVisibility] = useState<ColumnVisibilityState>(defaults);
+
+  // Apply the saved value after mount (avoids an SSR hydration mismatch).
+  useEffect(() => {
+    const saved = { ...defaults, ...readVisibility(config.type, hideable) };
     // Never replace state with a new-but-equal object.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setVisibility((prev) => (sameVisibility(prev, saved) ? prev : saved));
-  }, [config.type, columns]);
+  }, [config.type, defaults, hideable]);
 
   const sorting = useMemo<SortingState>(
     () => [{ id: filters.sort, desc: filters.dir === "desc" }],
@@ -186,7 +201,12 @@ export function HoldingsGrid<TRow extends HoldingRow>({
     onColumnVisibilityChange: (updater) => {
       const next = functionalUpdate(updater, visibility);
       setVisibility(next);
-      writeVisibility(config.type, next);
+      const toggles = Object.fromEntries(
+        Object.entries(next).filter(([id, value]) =>
+          hideable.has(id) && visibility[id] !== value,
+        ),
+      );
+      writeVisibility(config.type, toggles);
     },
   });
 
@@ -209,7 +229,7 @@ export function HoldingsGrid<TRow extends HoldingRow>({
       />
 
       <div
-        className="relative min-w-0 overflow-hidden rounded-xl border"
+        className="relative isolate min-w-0 overflow-hidden rounded-xl border"
         aria-busy={fetching}
       >
         <TopProgress active={fetching} />
@@ -231,7 +251,10 @@ export function HoldingsGrid<TRow extends HoldingRow>({
                           ? sortAria(header.column.getIsSorted())
                           : undefined
                       }
-                      className="h-9 text-[11px] tracking-wider text-muted-foreground uppercase"
+                      className={cn(
+                        "h-9 text-[11px] tracking-wider text-muted-foreground uppercase",
+                        header.column.id === "actions" && STICKY_ACTIONS,
+                      )}
                     >
                       {header.isPlaceholder ? null : (
                         <table.FlexRender header={header} />
@@ -247,7 +270,10 @@ export function HoldingsGrid<TRow extends HoldingRow>({
               Array.from({ length: SKELETON_ROWS }, (_, i) => (
                 <TableRow key={i} className="hover:bg-transparent">
                   {table.getVisibleLeafColumns().map((col) => (
-                    <TableCell key={col.id}>
+                    <TableCell
+                      key={col.id}
+                      className={cn(col.id === "actions" && STICKY_ACTIONS)}
+                    >
                       <div className="flex h-8 items-center">
                         <Skeleton className="h-4 w-full max-w-24" />
                       </div>
@@ -291,11 +317,22 @@ export function HoldingsGrid<TRow extends HoldingRow>({
                   <TableRow
                     key={row.id}
                     aria-busy={pending || undefined}
-                    className={cn(pending && "pointer-events-none opacity-50")}
+                    className={cn(
+                      "group/holding-row",
+                      pending && "pointer-events-none opacity-50",
+                    )}
                   >
                     {row.getVisibleCells().map((cell) => {
                       return (
-                        <TableCell key={cell.id}>
+                        <TableCell
+                          key={cell.id}
+                          className={cn(
+                            cell.column.id === "actions" && [
+                              STICKY_ACTIONS,
+                              "transition-colors group-hover/holding-row:bg-[color-mix(in_oklab,var(--background),var(--muted))] group-has-aria-expanded/holding-row:bg-[color-mix(in_oklab,var(--background),var(--muted))]",
+                            ],
+                          )}
+                        >
                           {pending && cell.column.id === "actions" ? (
                             <div className="flex items-center justify-end gap-1.5 text-xs text-muted-foreground">
                               <Loader2 className="size-3.5 animate-spin" aria-hidden />

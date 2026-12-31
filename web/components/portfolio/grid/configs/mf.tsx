@@ -67,6 +67,7 @@ export const mfConfig: GridConfig<MutualFundItem> = {
   ],
   statusTabs: true,
   columnLabels: labels,
+  defaultHidden: ["category", "platform", "purchase_date"],
   rowName,
   createColumns: (handlers) => [
     kit.primary(
