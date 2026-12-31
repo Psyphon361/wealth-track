@@ -1079,7 +1079,8 @@ def test_coming_up_windows_rows_and_amount_rules():
     # RD: 10,000 a month from 1 Jun, simple 12%, paid out 1 Dec. Interest days left per instalment:
     # 183 + 153 + 122 + 91 + 61 + 30 = 640, so 60,000 + 10,000 x 0.12 x 640 / 365 = 62,104.11.
     # Cumulative FD: 1,00,000 at 10% for exactly one year (365 days) = 1,10,000.
-    # Payout FD: principal. SGB: current value. Bond: 1,000 x 10. PPF: 1,00,000 + 7.1% x 365/365.
+    # Payout FD: principal. SGB: current value. Bond: 1,000 x 10.
+    # PPF: 7,080.55 credited on 31 Mar, then 20.77 for 1 Apr on 107,080.55 (leap FY).
     in_90 = result["next_90_days"]
     assert in_90["until"] == date(2027, 1, 31)
     assert _row_summary(in_90["rows"]) == [
@@ -1095,10 +1096,10 @@ def test_coming_up_windows_rows_and_amount_rules():
         ("fd", 1, date(2027, 1, 15), D("110000.00"), 74),
         ("fd", 2, date(2027, 2, 1), D("200000.00"), 91),
         ("bond", 5, date(2027, 3, 15), D("6500.50"), 133),
-        ("pf", 8, date(2027, 4, 1), D("107100.00"), 150),
+        ("pf", 8, date(2027, 4, 1), D("107101.32"), 150),
         ("bond", 4, date(2027, 6, 30), D("10000.00"), 240),
     ]
-    assert in_12["total"] == D("495704.61")  # 172,104.11 + 200,000 + 6,500.50 + 1,07,100 + 10,000
+    assert in_12["total"] == D("495705.93")  # 172,104.11 + 200,000 + 6,500.50 + 107,101.32 + 10,000
 
     by_id = {(r["type"], r["id"]): r for r in in_12["rows"]}
     assert {k: r["approximate"] for k, r in by_id.items()} == {

@@ -95,11 +95,36 @@ def rd_count(start: date, months: int, today: date) -> int:
     return max(0, min(passed + 1, months))
 
 
-def pf_current(balance: Decimal, rate: Decimal, balance_date: date, today: date) -> Decimal:
-    """EPF/PPF value: balance plus simple interest since its balance date (SPEC §3). Valid for spans under
-    a year (the machine's clock), where the effective day count is the plain day count."""
-    days = max(0, (today - balance_date).days)
-    return balance + q2(balance * rate / 100 * days / 365)
+def pf_added_months(start: date, end: date) -> int:
+    """Count crossed month boundaries by calendar arithmetic."""
+    return max(0, (end.year - start.year) * 12 + end.month - start.month)
+
+
+def pf_totals(balance: Decimal, rate: Decimal, balance_date: date, today: date,
+              monthly_contribution: Decimal | None = None) -> tuple[Decimal, Decimal, Decimal, int]:
+    """Independent daily oracle: add today's opening balance to the interest base, then apply any
+    deposit. Credit the accumulated interest on March 31 using the FY's actual length."""
+    principal = balance
+    weighted = Decimal(0)
+    accrued = Decimal(0)
+    added = Decimal(0)
+    count = 0
+    day = balance_date
+    while day < today:
+        day += timedelta(days=1)
+        weighted += principal
+        if monthly_contribution is not None and day.day == 1:
+            principal += monthly_contribution
+            added += monthly_contribution
+            count += 1
+        if (day.month, day.day) == (3, 31) or day == today:
+            april_year = day.year if day.month >= 4 else day.year - 1
+            fy_days = (date(april_year + 1, 4, 1) - date(april_year, 4, 1)).days
+            interest = q2(weighted * rate / (100 * fy_days))
+            accrued += interest
+            principal += interest
+            weighted = Decimal(0)
+    return principal, accrued, added, count
 
 
 def reason(response) -> str:

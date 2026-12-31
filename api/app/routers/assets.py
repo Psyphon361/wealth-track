@@ -1,5 +1,5 @@
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.exceptions import RequestValidationError
@@ -28,7 +28,10 @@ from app.models import (
 from app.schemas.assets import (
     HOLDING_CLOSED_DESCRIPTION,
     HOLDING_CLOSED_MESSAGE,
+    MAX_MONEY,
     OTHER_ACQUIRED_AFTER_VALUE_ERROR,
+    PF_BACKDATE_RECURRING_ERROR,
+    PF_CONTRIBUTED_MAX_ERROR,
     CashUpdateValue,
     NpsUpdateValue,
     OtherUpdateValue,
@@ -44,7 +47,7 @@ from app.schemas.exits import (
 )
 from app.schemas.fundings import PaidFromBody
 from app.schemas.messages import Outcome
-from app.services import amfi, bond_master, duplicates, fd_issuers, fundings, nps, stock_master
+from app.services import amfi, bond_master, duplicates, fd_issuers, fundings, nps, stock_master, valuation
 from app.services import sip as sip_service
 
 router = APIRouter(prefix="/assets")
@@ -370,7 +373,7 @@ def _build_router(slug: str, model, create, read) -> APIRouter:
             db: Session = Depends(get_db),
             user: User = Depends(current_user),
         ):
-            """Quick refresh of the figure that goes stale: only those fields (and updated_at)."""
+            """Quick refresh of the figure that goes stale, reconciling recurring PF deposits."""
             obj = db.scalars(
                 select(model)
                 .where(model.id == item_id, model.user_id == user.id)
@@ -407,6 +410,40 @@ def _build_router(slug: str, model, create, read) -> APIRouter:
                         }
                     ]
                 )
+            if (
+                slug == "pf"
+                and obj.contributed is not None
+                and obj.monthly_contribution is not None
+                and obj.kind in ("epf", "vpf")
+            ):
+                new_date = values["balance_date"]
+                error = None
+                if new_date < obj.balance_date and valuation.pf_contribution_dates(
+                    new_date, obj.balance_date
+                ):
+                    error = PF_BACKDATE_RECURRING_ERROR
+                elif new_date > obj.balance_date:
+                    months = len(valuation.pf_contribution_dates(obj.balance_date, new_date))
+                    rolled = (Decimal(obj.monthly_contribution) * months).quantize(
+                        Decimal("0.01"), rounding=ROUND_HALF_UP
+                    )
+                    new_contributed = Decimal(obj.contributed) + rolled
+                    if new_contributed > MAX_MONEY:
+                        error = PF_CONTRIBUTED_MAX_ERROR
+                    else:
+                        values["contributed"] = new_contributed
+                if error is not None:
+                    db.rollback()
+                    raise RequestValidationError(
+                        [
+                            {
+                                "type": "value_error",
+                                "loc": ("body", "balance_date"),
+                                "msg": error,
+                                "input": str(new_date),
+                            }
+                        ]
+                    )
             for key, value in values.items():
                 setattr(obj, key, value)
             obj.updated_at = func.now()

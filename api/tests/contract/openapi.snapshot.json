@@ -8434,6 +8434,20 @@
             "title": "Kind",
             "type": "string"
           },
+          "monthly_contribution": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Contribution"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -8523,6 +8537,20 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "monthly_contribution": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Contribution"
           },
           "name": {
             "title": "Name",
@@ -8615,6 +8643,17 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "monthly_contribution": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Contribution"
           },
           "name": {
             "title": "Name",
@@ -8713,6 +8752,17 @@
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "monthly_contribution": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Contribution"
           },
           "name": {
             "title": "Name",
@@ -12925,7 +12975,7 @@
     },
     "/api/assets/cash/{item_id}/update-value": {
       "post": {
-        "description": "Quick refresh of the figure that goes stale: only those fields (and updated_at).",
+        "description": "Quick refresh of the figure that goes stale, reconciling recurring PF deposits.",
         "operationId": "update_value_api_assets_cash__item_id__update_value_post",
         "parameters": [
           {
@@ -13978,7 +14028,7 @@
     },
     "/api/assets/nps/{item_id}/update-value": {
       "post": {
-        "description": "Quick refresh of the figure that goes stale: only those fields (and updated_at).",
+        "description": "Quick refresh of the figure that goes stale, reconciling recurring PF deposits.",
         "operationId": "update_value_api_assets_nps__item_id__update_value_post",
         "parameters": [
           {
@@ -14281,7 +14331,7 @@
     },
     "/api/assets/other/{item_id}/update-value": {
       "post": {
-        "description": "Quick refresh of the figure that goes stale: only those fields (and updated_at).",
+        "description": "Quick refresh of the figure that goes stale, reconciling recurring PF deposits.",
         "operationId": "update_value_api_assets_other__item_id__update_value_post",
         "parameters": [
           {
@@ -14584,7 +14634,7 @@
     },
     "/api/assets/pf/{item_id}/update-value": {
       "post": {
-        "description": "Quick refresh of the figure that goes stale: only those fields (and updated_at).",
+        "description": "Quick refresh of the figure that goes stale, reconciling recurring PF deposits.",
         "operationId": "update_value_api_assets_pf__item_id__update_value_post",
         "parameters": [
           {

@@ -61,7 +61,7 @@ from hypothesis import event
 from hypothesis.stateful import RuleBasedStateMachine, invariant, precondition, rule
 
 from tests.stateful.world import (
-    LAST_TODAY, SCHEME, START_TODAY, Harness, d, from_cents, from_milli, q2, q3, rd_count, reason, sx,
+    LAST_TODAY, SCHEME, START_TODAY, Harness, d, from_cents, from_milli, pf_added_months, q2, q3, rd_count, reason, sx,
 )  # fmt: skip
 
 SELLABLE = ("stock", "bond", "mf", "gold", "other")
@@ -126,6 +126,7 @@ class HM:
     bal: Decimal | None = None  # pf: balance, interest rate and balance date (invested = contributed or current)
     rate: Decimal | None = None
     bdate: date | None = None
+    monthly_contribution: Decimal | None = None  # recurring EPF/VPF only
     exits: list[int] = field(default_factory=list)
     fundings: list[FundM] = field(default_factory=list)
 
@@ -425,15 +426,19 @@ class MoneyMachine(RuleBasedStateMachine):
             elif forced:
                 balance_cents = forced
             rate = Decimal(draw(st.sampled_from(["7.1", "8.25", "8.15"])))
+            monthly = (from_cents(draw(st.integers(100, 500_000)))
+                       if kind != "ppf" and draw(st.booleans()) else None)
+            balance_date = draw(st.sampled_from([date(2026, 1, 1), date(2023, 3, 31), date(2025, 10, 15)]))
             body = {
                 "name": self.name("PF"), "kind": kind, "balance": sx(from_cents(balance_cents)),
-                "balance_date": "2026-01-01", "interest_rate": sx(rate),
+                "balance_date": balance_date.isoformat(), "interest_rate": sx(rate),
                 "contributed": sx(from_cents(contributed_cents)) if has_contributed else None,
+                "monthly_contribution": sx(monthly) if monthly is not None else None,
                 "opened_on": draw(st.sampled_from(["2005-04-01", "2015-04-01"])) if kind == "ppf" else None,
             }  # fmt: skip
             contributed = from_cents(contributed_cents) if has_contributed else None
-            hold = HM("pf", 0, None, contributed, date(2026, 1, 1), bal=from_cents(balance_cents), rate=rate,
-                      bdate=date(2026, 1, 1))  # fmt: skip
+            hold = HM("pf", 0, None, contributed, balance_date, bal=from_cents(balance_cents), rate=rate,
+                      bdate=balance_date, monthly_contribution=monthly)  # fmt: skip
             hold.invested0 = contributed or ZERO
             return body, hold, contributed if contributed is not None else from_cents(balance_cents)
         # other
@@ -745,8 +750,16 @@ class MoneyMachine(RuleBasedStateMachine):
             new["bal"] = from_cents(data.draw(st.integers(100, 5_000_000)))
             new["invested"] = from_cents(data.draw(st.integers(100, 3_000_000))) if data.draw(st.booleans()) else None
             new["rate"] = Decimal(data.draw(st.sampled_from(["7.1", "8.25", "8.15"])))
+            new["monthly_contribution"] = (
+                from_cents(data.draw(st.integers(100, 500_000)))
+                if body["kind"] != "ppf" and data.draw(st.booleans()) else None
+            )
+            if new["monthly_contribution"] is not None and data.draw(st.booleans()):
+                new["invested"] = Decimal("1000000000") - new["monthly_contribution"]
+            monthly = new["monthly_contribution"]
             body["balance"], body["interest_rate"] = sx(new["bal"]), sx(new["rate"])
             body["contributed"] = sx(new["invested"]) if new["invested"] is not None else None
+            body["monthly_contribution"] = sx(monthly) if monthly is not None else None
         want = 404 if not hold.live else 409 if hold.settled else 200
         funded = any(f.active for f in hold.fundings)
         r = self.h.call("PUT", f"/api/assets/{slug}/{hold.id}", json=body)
@@ -763,6 +776,7 @@ class MoneyMachine(RuleBasedStateMachine):
             hold.invested0 = new["invested"] or ZERO
         if slug == "pf" and new:
             hold.bal, hold.rate = new["bal"], new["rate"]
+            hold.monthly_contribution = new["monthly_contribution"]
         TALLY[f"edit running {slug}: {'changed' if new else 'unchanged'}{', paid from an account' if funded else ''}"] += 1
         self.touched = hold.key
 
@@ -770,13 +784,16 @@ class MoneyMachine(RuleBasedStateMachine):
     @rule(data=st.data())
     def update_value(self, data):
         """POST update-value for a cash account, NPS, EPF/PPF or Other holding (the quick refresh): only the
-        figure and its date change, no money moves and no funding changes (the invariants check both). 404 when
-        deleted, 409 for an Other that was sold in full. A missing date means the harness day. The Other
+        figure and its date change (PF also rolls forward its contributed amount), no money moves and no
+        funding changes (the invariants check both). 404 when deleted, 409 for a fully sold Other, and 422
+        for a recurring PF backdate that crosses a contribution date or a roll-forward above the money cap.
+        A missing date means the harness day. The Other
         value stays 80000 (the oracle's constant); only its date moves."""
         picks = [("cash", c) for c in self.live_cash()] + [("hold", h) for h in self.holds_of("nps", "pf", "other")]
         kind, target = data.draw(st.sampled_from(picks))
         date_text = data.draw(st.sampled_from(["2026-02-01", None]))
         when = date.fromisoformat(date_text) if date_text else self.h.today
+        prefix = None
         if kind == "cash":
             slug, hid, live, want = "cash", target.id, True, 200
             cents = data.draw(st.one_of(st.just(0), st.integers(0, 3_000_000)))
@@ -789,14 +806,25 @@ class MoneyMachine(RuleBasedStateMachine):
                 invested = from_cents(data.draw(st.integers(100, 3_000_000)))
                 body = {"units": sx(units), "contributed": sx(invested)}
             elif slug == "pf":
+                if data.draw(st.booleans()):
+                    when = data.draw(st.sampled_from([target.bdate, target.bdate.replace(day=1), self.h.today]))
+                    date_text = when.isoformat()
                 balance = from_cents(data.draw(st.integers(100, 5_000_000)))
                 body = {"balance": sx(balance)}
+                invested = target.invested
+                if live and invested is not None and target.monthly_contribution is not None:
+                    if pf_added_months(when, target.bdate):
+                        want, prefix = 422, "Use Edit to set an earlier balance date when recurring contributions are on"
+                    else:
+                        invested += target.monthly_contribution * pf_added_months(target.bdate, when)
+                        if invested > Decimal("1000000000"):
+                            want, prefix = 422, "Total deposited would exceed ₹100 crore; use Edit to update it"
             else:
                 body = {"current_value": 80000}
         if slug != "nps" and date_text:
             body["balance_date" if slug in ("cash", "pf") else "value_date"] = date_text
         r = self.h.call("POST", f"/api/assets/{slug}/{hid}/update-value", json=body)
-        if self.expect(r, (want,), f"update value {slug}") >= 400:
+        if self.expect(r, (want,), f"update value {slug}", prefix) >= 400:
             return
         if kind == "cash":
             target.bal, target.put = from_cents(cents), True
@@ -804,6 +832,8 @@ class MoneyMachine(RuleBasedStateMachine):
             target.qty, target.invested, target.invested0 = units, invested, invested
         elif slug == "pf":
             target.bal, target.bdate = balance, when
+            target.invested = invested
+            target.invested0 = invested or ZERO
         TALLY[f"update value {slug}: {'dated' if date_text else 'dated today'}"] += 1
         self.touched = ("cash", hid) if kind == "cash" else target.key
 
@@ -1996,6 +2026,18 @@ class MoneyMachine(RuleBasedStateMachine):
                     self.fail(f"{hold.key}: quantity {qty} != model {hold.qty}")
                 if hold.slug in ("bond", "gold", "other", "mf") and invested != hold.invested:
                     self.fail(f"{hold.key}: invested {invested} != model {hold.invested}")
+
+        for r in h.rows(
+            "SELECT id, balance, balance_date, contributed, monthly_contribution, interest_rate "
+            "FROM pf_holdings WHERE user_id = :u", u=u,
+        ):
+            hold = self.holds[("pf", r.id)]
+            contributed = q2(r.contributed) if r.contributed is not None else None
+            monthly = q2(r.monthly_contribution) if r.monthly_contribution is not None else None
+            got = (q2(r.balance), str(r.balance_date), contributed, monthly, q2(r.interest_rate))
+            want = (hold.bal, hold.bdate.isoformat(), hold.invested, hold.monthly_contribution, hold.rate)
+            if got != want:
+                self.fail(f"{hold.key}: PF snapshot {got} != model {want}")
 
         # exits and fundings: exactly the model's, no orphans, funding active exactly while live
         exit_rows = h.rows(

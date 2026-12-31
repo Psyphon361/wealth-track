@@ -6,7 +6,7 @@ and GET /api/holdings/{slug} (every page) for each type it has created, and chec
  (a) WHICH holdings are counted and at what invested amount, against the machine's model: deleted
      holdings are in no read; sold-out, settled and matured holdings are listed with a status other
      than "active" and are in no total; a partly sold one counts at its remaining cost.
- (b) current values AGREE ACROSS endpoints only (the model never recomputes a current value):
+ (b) current values AGREE ACROSS endpoints (the model also computes PF independently):
      each grid row = the portfolio row; grid summary = sum of its active rows = the portfolio group
      total = the dashboard per-type figure; dashboard total = sum of its types = the net worth
      history's last point (today). The history's last point is the dashboard total by construction
@@ -15,8 +15,8 @@ and GET /api/holdings/{slug} (every page) for each type it has created, and chec
  (c) the cash total is the model's live balances, on every endpoint.
 
 All ten types are read. An RD's invested amount follows the clock (monthly instalment x instalments paid, counted
-independently in world.rd_count), an EPF/PPF without a contributed amount is invested at its current value
-(world.pf_current), and matured RDs are listed like matured FDs and bonds.
+independently in world.rd_count), a PF includes recurring contributions and FY-compounded interest
+(world.pf_totals), and matured RDs are listed like matured FDs and bonds.
 
 Tolerance: n x 0.005 for n summed rows (each row is rounded to the cent on its own).
 """
@@ -26,7 +26,7 @@ from __future__ import annotations
 import os
 from decimal import Decimal
 
-from tests.stateful.world import d, pf_current, q2, rd_count
+from tests.stateful.world import d, pf_added_months, pf_totals, q2, rd_count
 
 HALF_CENT = Decimal("0.005")
 ALL_SLUGS = ("fd", "rd", "stock", "bond", "mf", "nps", "gold", "cash", "pf", "other")
@@ -51,8 +51,10 @@ def model_invested(h, today) -> Decimal:
         return h.invested0
     if h.slug == "rd":
         return q2(h.monthly * rd_count(h.start, h.months, today))
-    if h.slug == "pf" and h.invested is None:
-        return q2(pf_current(h.bal, h.rate, h.bdate, today))
+    if h.slug == "pf":
+        if h.invested is None:
+            return pf_totals(h.bal, h.rate, h.bdate, today, h.monthly_contribution)[0]
+        return h.invested + (h.monthly_contribution or Decimal(0)) * pf_added_months(h.bdate, today)
     if h.slug == "stock":
         return h.inv()
     if h.slug == "other":
@@ -171,6 +173,21 @@ def check_reads(m, force: bool = False) -> None:
             for h in live:
                 if counted(h):
                     near(m, f"{slug} {h.id} invested in the portfolio", items[h.id]["invested"], model_invested(h, m.h.today))
+                if slug == "pf":
+                    current, accrued, added, months = pf_totals(
+                        h.bal, h.rate, h.bdate, m.h.today, h.monthly_contribution,
+                    )
+                    item = items[h.id]
+                    near(m, f"pf {h.id} portfolio current", item["current_value"], current)
+                    near(m, f"pf {h.id} portfolio accrued interest", item["accrued_interest"], accrued)
+                    near(m, f"pf {h.id} portfolio added contributions", item["added_contributions"], added)
+                    if item["added_months"] != months:
+                        m.fail(f"read oracle: pf {h.id} added months {item['added_months']} != {months}")
+                    if h.monthly_contribution is None:
+                        if item["monthly_contribution"] is not None:
+                            m.fail(f"read oracle: pf {h.id} unexpected monthly contribution {item['monthly_contribution']}")
+                    else:
+                        near(m, f"pf {h.id} portfolio monthly contribution", item["monthly_contribution"], h.monthly_contribution)
         active_items = [i for i in group["items"] if i["status"] == "active"]
         near(m, f"{slug} portfolio invested total", group["totals"]["invested"], want_invested, n)
         if group["count"] != n:

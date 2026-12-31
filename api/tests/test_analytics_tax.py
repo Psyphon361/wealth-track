@@ -625,7 +625,8 @@ def test_pf_interest_is_tax_free_and_starts_at_the_balance_date():
     assert bond_overview(pf=[ppf], fy=2025)["tax_free"]["items"] == []
     old = pf_item(2, "epf", 100000, 8.25, "2025-01-01")
     full = bond_overview(pf=[old], fy=2025)["tax_free"]
-    assert full["interest_projected"] == full["interest_to_date"] == Decimal("8250.00")
+    # The preceding 89 days earned 2,011.64, credited before FY25.
+    assert full["interest_projected"] == full["interest_to_date"] == Decimal("8415.96")
     assert full["items"][0]["kind"] == "epf"
     assert bond_overview(pf=[pf_item(3, "vpf", 1000, 0, "2025-01-01")])["tax_free"]["items"] == []
 
@@ -645,8 +646,10 @@ def test_taxable_and_tax_free_totals_add_up_across_sources():
     savings_to_date = Decimal(str(round(100000 * 0.03 * 218 / 365, 2)))
     assert body["taxable"]["interest_projected"] == payers_projected + Decimal("3000.00")
     assert body["taxable"]["interest_to_date"] == payers_to_date + savings_to_date
-    assert body["tax_free"]["interest_projected"] == Decimal("7100.00")
-    assert body["tax_free"]["interest_to_date"] == Decimal(str(round(100000 * 0.071 * 218 / 365, 2)))
+    # Credits on 31 Mar 2025 (1,731.23) and 31 Mar 2026 (7,222.92) bring the
+    # opening balance for FY26 to 108,954.15.
+    assert body["tax_free"]["interest_projected"] == Decimal("7735.74")
+    assert body["tax_free"]["interest_to_date"] == Decimal("4620.25")
     assert {p["kind"] for p in body["payers"]} == {"bank", "bond"}
 
 

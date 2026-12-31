@@ -48,11 +48,12 @@ def test_epf_drops_opened_on():
     assert PfCreate(**{**VALID, "kind": "vpf", "opened_on": "2020-04-10"}).opened_on is None
 
 
-def test_accrual_is_simple_interest_on_days_since_balance_date():
+def test_accrual_compounds_at_the_financial_year_end():
     pf = make_pf(balance=Decimal("100000"), interest_rate=Decimal("8.25"))
     out = valuation.value_pf(pf, date(2026, 10, 24))  # 365 days
-    assert out["accrued_interest"] == Decimal("8250.00")
-    assert out["current_value"] == Decimal("108250.00")
+    # 158 days on 100,000, then 207 days on 103,571.23 after the 31 March credit.
+    assert out["accrued_interest"] == Decimal("8417.09")
+    assert out["current_value"] == Decimal("108417.09")
     out = valuation.value_pf(pf, date(2025, 1, 1))  # before balance_date
     assert out["accrued_interest"] == Decimal("0.00") and out["current_value"] == Decimal("100000.00")
     assert valuation.value_pf(pf, date(2025, 10, 24))["accrued_interest"] == Decimal("0.00")
@@ -68,7 +69,7 @@ def test_invested_with_contributed():
     pf = make_pf(contributed=Decimal("90000"))
     out = valuation.value_pf(pf, date(2026, 10, 24))
     assert out["invested"] == Decimal("90000.00")
-    assert out["gain"] == Decimal("18250.00")
+    assert out["gain"] == Decimal("18417.09")
 
 
 def test_ppf_maturity_april_and_march_opening():

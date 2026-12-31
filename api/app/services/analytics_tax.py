@@ -12,8 +12,9 @@ A window is (a, b]: interest accrued after day `a` up to and including day `b`. 
 is (31 Mar before, 31 Mar end]. Cumulative FD: growth at b minus growth at a, each clipped to
 [start, maturity]. Payout FD: payouts dated in the window. RD: value at b minus value at a minus
 instalments paid in the window. Savings: balance x rate x days / 365 (an estimate: the balance
-is assumed to stand all year). The current year is reported to date (b = today) and projected
-(b = 31 Mar), assuming no new deposits; the previous year has both equal to the full year.
+is assumed to stand all year). PF: interest on the FY opening principal and recurring EPF/VPF
+contributions, using actual FY days. The current year is reported to date (b = today) and
+projected (b = 31 Mar); the previous year has both equal to the full year.
 """
 
 from collections.abc import Mapping, Sequence
@@ -240,14 +241,16 @@ def tax_overview(
                     continue
                 balance = _dec(item.get("balance"))
                 rate = _dec(rate)
-                projected_q = _q(
-                    savings_interest(balance, rate, max(a, balance_date), end)
+                monthly = (
+                    _dec(item["monthly_contribution"])
+                    if item.get("kind") in ("epf", "vpf")
+                    and item.get("monthly_contribution") is not None
+                    else None
                 )
+                projected_q = valuation.pf_fy_interest(balance, rate, balance_date, monthly, a, end)
                 if projected_q <= 0:
                     continue
-                to_date = _q(
-                    savings_interest(balance, rate, max(a, balance_date), to_date_end)
-                )
+                to_date = valuation.pf_fy_interest(balance, rate, balance_date, monthly, a, to_date_end)
                 free_items.append(_free_item(item["kind"], item, to_date, projected_q))
             elif kind == "cash":
                 rate = item.get("interest_rate")

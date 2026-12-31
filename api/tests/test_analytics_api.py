@@ -615,8 +615,8 @@ def test_coming_up_amounts_and_windows(client, seeded):
         # 5,000 a month on 2 Nov, 2 Dec and 2 Jan at 6% compounded quarterly to 2 Feb:
         # 5000 x (1.015^(4 x 92/365) + 1.015^(4 x 62/365) + 1.015^(4 x 31/365)).
         ("rd", 1, "SBI", "2027-02-02", 15151.81, 6, 92, True),
-        # PPF: 200,000 + 200,000 x 7.1% x 150/365 simple interest to 1 Apr 2027.
-        ("pf", 2, "PPF", "2027-04-01", 205835.62, 7.1, 150, True),
+        # PPF: credit 5,796.71 on 31 Mar, then 39.92 for 1 Apr on 205,796.71 (leap FY).
+        ("pf", 2, "PPF", "2027-04-01", 205836.63, 7.1, 150, True),
         # An SGB redeems at the gold price: its value today (31,000), not face value.
         ("bond", 2, "SGB 2027", "2027-06-01", 31000, 2.5, 211, True),
         # Cumulative FD: 300,000 x (1 + 8%/4)^4 = 324,729.648.
@@ -625,7 +625,7 @@ def test_coming_up_amounts_and_windows(client, seeded):
         # 100,000 x 1.02^4 = 108,243.216.
         ("fd", 4, "Local Co-op Bank", "2027-11-02", 108243.22, 8, 365, False),
     ]
-    assert in_year["total"] == 1194960.3
+    assert in_year["total"] == 1194961.31
 
     # The matured bond is listed apart and counted in no total or row.
     assert coming["already_matured"] == {

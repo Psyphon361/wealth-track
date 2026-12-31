@@ -438,14 +438,16 @@ def test_cumulative_fd_span_without_a_leap_day_is_unchanged():
     assert r["current_value"] == D("112032.88")  # 100000 + 8000 x 549 / 365 = 12032.88
 
 
-def test_pf_simple_interest_for_one_year_across_29_feb_is_one_years_interest():
+def test_pf_across_leap_fy_end_compounds_the_partial_year_credit():
     pf = make_pf(balance=D("100000"), interest_rate=D("8"), balance_date=date(2023, 6, 1))
     r = valuation.value_pf(pf, date(2024, 6, 1))  # 366 days, one whole year
-    assert r["accrued_interest"] == D("8000.00")  # not 8021.92
-    assert r["current_value"] == D("108000.00")
+    # 304/366 on 100,000, then 62/365 on 106,644.81.
+    assert r["accrued_interest"] == D("8094.01")
+    assert r["current_value"] == D("108094.01")
 
 
-def test_pf_part_year_across_29_feb_uses_days_over_365():
+def test_pf_part_year_across_29_feb_uses_each_financial_years_day_count():
     pf = make_pf(balance=D("100000"), interest_rate=D("7.3"), balance_date=date(2024, 1, 1))
     r = valuation.value_pf(pf, date(2024, 4, 10))  # 100 days
-    assert r["accrued_interest"] == D("2000.00")
+    # 90/366 on 100,000, then 10/365 on 101,795.08.
+    assert r["accrued_interest"] == D("1998.67")

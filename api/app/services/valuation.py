@@ -1,5 +1,6 @@
-"""Pure valuation helpers. Rates are percent p.a.; year fraction = whole calendar years from
-the start plus the remaining days / 365, so a leap day never adds a day. XIRR keeps days / 365."""
+"""Pure valuation helpers. Rates are percent p.a.; deposit and bond year fractions use whole
+calendar years from the start plus the remaining days / 365. PF uses actual financial-year days.
+XIRR keeps days / 365."""
 
 from collections.abc import Iterable, Mapping
 from datetime import date, datetime, timedelta
@@ -236,16 +237,106 @@ def _ppf_maturity(opened_on: date) -> date:
     return date(fy_end_year + 15, 4, 1)
 
 
-def value_pf(pf: Any, today: date | None = None) -> dict[str, Any]:
-    """Balance plus simple interest since balance_date; invested = contributed, else current."""
-    today = today or date.today()
-    balance = Decimal(pf.balance)
-    days = _effective_days(pf.balance_date, today)
-    accrued = (balance * Decimal(pf.interest_rate) / 100 * days / 365).quantize(
+def pf_contribution_dates(start_date: date, end_date: date) -> list[date]:
+    """Monthly contributions land on the first of each month in (start_date, end_date]."""
+    if end_date <= start_date:
+        return []
+    months = (end_date.year - start_date.year) * 12 + end_date.month - start_date.month
+    first = start_date.replace(day=1)
+    return [first + relativedelta(months=n) for n in range(1, months + 1)]
+
+
+def pf_accrual(
+    balance: Decimal,
+    rate: Decimal,
+    balance_date: date,
+    as_of: date,
+    monthly_contribution: Decimal | None = None,
+) -> tuple[Decimal, Decimal, int]:
+    """Interest, contributions and contribution count since the snapshot, with interest
+    credited to principal each 31 March and simple actual-day accrual within each FY."""
+    if as_of <= balance_date:
+        return Decimal("0.00"), Decimal("0.00"), 0
+
+    principal = Decimal(balance)
+    rate_dec = Decimal(rate)
+    monthly = Decimal(monthly_contribution) if monthly_contribution is not None else None
+    total_accrued = Decimal("0.00")
+    total_added = Decimal("0.00")
+    total_months = 0
+    seg_start = balance_date
+    while seg_start < as_of:
+        fy_end_year = seg_start.year + 1 if (seg_start.month, seg_start.day) >= (3, 31) else seg_start.year
+        fy_end = date(fy_end_year, 3, 31)
+        prev_fy_end = date(fy_end_year - 1, 3, 31)
+        fy_days = (fy_end - prev_fy_end).days
+        seg_end = min(as_of, fy_end)
+        seg_deposits = pf_contribution_dates(seg_start, seg_end) if monthly is not None else []
+        seg_added = Decimal("0.00")
+        weighted_days = principal * (seg_end - seg_start).days
+        if monthly is not None:
+            seg_added = (monthly * len(seg_deposits)).quantize(_CENT, rounding=ROUND_HALF_UP)
+            weighted_days += sum(monthly * (seg_end - d).days for d in seg_deposits)
+        seg_interest = (weighted_days * rate_dec / 100 / fy_days).quantize(
+            _CENT, rounding=ROUND_HALF_UP
+        )
+        total_accrued += seg_interest
+        total_added += seg_added
+        total_months += len(seg_deposits)
+        if seg_end == fy_end:
+            principal += seg_added + seg_interest
+        seg_start = seg_end
+    return total_accrued, total_added, total_months
+
+
+def pf_fy_interest(
+    balance: Decimal,
+    rate: Decimal,
+    balance_date: date,
+    monthly_contribution: Decimal | None,
+    a: date,
+    b: date,
+) -> Decimal:
+    """Interest in (a, b] where a is the prior 31 March and b is capped at the FY end."""
+    fy_end = date(a.year + 1, 3, 31)
+    b = min(b, fy_end)
+    win_start = max(a, balance_date)
+    if b <= win_start:
+        return Decimal("0.00")
+
+    opening_principal = Decimal(balance)
+    if balance_date < a:
+        prior_accrued, prior_added, _ = pf_accrual(
+            balance, rate, balance_date, a, monthly_contribution
+        )
+        opening_principal += prior_added + prior_accrued
+
+    fy_days = (fy_end - a).days
+    monthly = Decimal(monthly_contribution) if monthly_contribution is not None else None
+    weighted_days = opening_principal * (b - win_start).days
+    if monthly is not None:
+        seg_deposits = pf_contribution_dates(win_start, b)
+        weighted_days += sum(monthly * (b - d).days for d in seg_deposits)
+    return (weighted_days * Decimal(rate) / 100 / fy_days).quantize(
         _CENT, rounding=ROUND_HALF_UP
     )
-    current = balance + accrued
-    invested = Decimal(pf.contributed) if pf.contributed is not None else current
+
+
+def value_pf(pf: Any, today: date | None = None) -> dict[str, Any]:
+    """Balance plus recurring contributions and FY-compounded interest since balance_date."""
+    today = today or date.today()
+    balance = Decimal(pf.balance)
+    monthly = getattr(pf, "monthly_contribution", None)
+    active_monthly = (
+        Decimal(monthly) if monthly is not None and pf.kind in ("epf", "vpf") else None
+    )
+    accrued, added_contributions, added_months = pf_accrual(
+        balance, Decimal(pf.interest_rate), pf.balance_date, today, active_monthly
+    )
+    current = balance + added_contributions + accrued
+    invested = (
+        Decimal(pf.contributed) + added_contributions if pf.contributed is not None else current
+    )
     maturity = _ppf_maturity(pf.opened_on) if pf.kind == "ppf" and pf.opened_on else None
     # A PPF is extended in 5-year blocks after maturity and keeps earning: never "matured".
     extended_until = None
@@ -257,6 +348,8 @@ def value_pf(pf: Any, today: date | None = None) -> dict[str, Any]:
     out = _result(invested, current, maturity, "active")
     out["xirr"] = None
     out["accrued_interest"] = accrued
+    out["added_contributions"] = added_contributions
+    out["added_months"] = added_months
     out["maturity_date"] = maturity
     out["extended_until"] = extended_until
     return out
