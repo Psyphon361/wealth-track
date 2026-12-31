@@ -46,7 +46,7 @@ export function UserMenu() {
     return (
       <div
         aria-hidden
-        className="h-9 w-12 shrink-0 rounded-lg border border-border bg-muted/60 animate-pulse motion-reduce:animate-none md:w-36"
+        className="h-9 w-12 min-w-12 shrink rounded-lg border border-border bg-muted/60 animate-pulse motion-reduce:animate-none md:w-36"
       />
     );
   }
@@ -59,7 +59,7 @@ export function UserMenu() {
           <Button
             aria-label="Account menu"
             variant="secondary"
-            className={`h-9 max-w-[240px] shrink-0 gap-2 rounded-lg border border-border bg-card/80 pl-1.5 text-[13.5px] font-medium text-foreground hover:bg-accent data-popup-open:border-primary/45 ${fullName ? "pr-1.5 md:pr-3" : "pr-1.5"}`}
+            className={`h-9 min-w-11 max-w-[240px] shrink gap-2 rounded-lg border border-border bg-card/80 pl-1.5 text-[13.5px] font-medium text-foreground hover:bg-accent data-popup-open:border-primary/45 ${fullName ? "pr-1.5 md:min-w-14 md:pr-3" : "pr-1.5"}`}
           />
         }
       >

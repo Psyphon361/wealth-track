@@ -65,47 +65,53 @@ export function SiteHeader() {
   const detailLabel = useBreadcrumbLabelValue();
   const crumbs = getCrumbs(pathname, detailLabel);
   return (
-    <header className="@container sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur md:rounded-t-xl">
-      <SidebarTrigger className="-ml-1" />
-      <Separator orientation="vertical" className="data-vertical:h-4 data-vertical:self-center" />
-      <Breadcrumb className="min-w-0">
-        <BreadcrumbList className="flex-nowrap">
-          {crumbs.map((crumb, i) => {
-            const last = i === crumbs.length - 1;
-            return (
-              <Fragment key={crumb.label}>
-                {i > 0 ? <BreadcrumbSeparator className="[&>svg]:size-3" /> : null}
-                <BreadcrumbItem className={last ? "min-w-0" : "shrink-0 whitespace-nowrap"}>
-                  {last || !crumb.href ? (
-                    crumb.pending ? (
-                      <Skeleton className="h-4 w-24" />
-                    ) : last && showSwitcher && activeAsset ? (
-                      <AssetSwitcher active={activeAsset} />
-                    ) : (
-                      <BreadcrumbPage
-                        className="block min-w-0 max-w-[40vw] truncate"
-                        title={crumb.label}
-                      >
-                        {crumb.label}
-                      </BreadcrumbPage>
-                    )
-                  ) : (
-                    <BreadcrumbLink href={crumb.href} className="whitespace-nowrap">
-                      {crumb.label}
-                    </BreadcrumbLink>
-                  )}
-                </BreadcrumbItem>
-              </Fragment>
-            );
-          })}
-        </BreadcrumbList>
-      </Breadcrumb>
-      <div className="ml-auto flex shrink-0 items-center gap-2">
-        <GlobalSearch />
-        <PrivacyToggle />
-        <AddMenu />
-        <UserMenu />
-      </div>
-    </header>
+    <div className="@container sticky top-0 z-10 shrink-0">
+      <header className="flex h-12 items-center gap-1 border-b bg-background/80 px-2 backdrop-blur sm:gap-2 sm:px-4 md:rounded-t-xl @4xl:grid @4xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @4xl:items-center @4xl:gap-3">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+          <SidebarTrigger className="-ml-1 shrink-0 md:hidden" />
+          <Separator orientation="vertical" className="shrink-0 data-vertical:h-4 data-vertical:self-center md:hidden" />
+          <Breadcrumb className="min-w-0">
+            <BreadcrumbList className="flex-nowrap gap-1 sm:gap-1.5">
+              {crumbs.map((crumb, i) => {
+                const last = i === crumbs.length - 1;
+                return (
+                  <Fragment key={crumb.label}>
+                    {i > 0 ? <BreadcrumbSeparator className="hidden @2xl:inline-flex [&>svg]:size-3" /> : null}
+                    <BreadcrumbItem className={last ? "min-w-0 [&>button]:min-w-0 [&>button]:shrink" : "hidden @2xl:flex min-w-0 shrink-[3] whitespace-nowrap @4xl:shrink-0"}>
+                      {last || !crumb.href ? (
+                        crumb.pending ? (
+                          <Skeleton className="h-4 w-24" />
+                        ) : last && showSwitcher && activeAsset ? (
+                          <AssetSwitcher active={activeAsset} />
+                        ) : (
+                          <BreadcrumbPage
+                            className="block min-w-0 max-w-[40vw] truncate"
+                            title={crumb.label}
+                          >
+                            {crumb.label}
+                          </BreadcrumbPage>
+                        )
+                      ) : (
+                        <BreadcrumbLink href={crumb.href}>
+                          {crumb.label}
+                        </BreadcrumbLink>
+                      )}
+                    </BreadcrumbItem>
+                  </Fragment>
+                );
+              })}
+            </BreadcrumbList>
+          </Breadcrumb>
+        </div>
+        <div className="ml-auto shrink-0 @4xl:ml-0 @4xl:justify-self-center">
+          <GlobalSearch />
+        </div>
+        <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2 md:max-w-[calc(100%_-_clamp(10rem,30cqw,24rem)_-_4rem)] @4xl:max-w-full @4xl:justify-self-end">
+          <PrivacyToggle />
+          <AddMenu />
+          <UserMenu />
+        </div>
+      </header>
+    </div>
   );
 }
