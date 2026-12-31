@@ -21,7 +21,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Files from web/public (og.png, logo.svg, ...) are public.
+  // Public files and app metadata routes (icons, manifest.webmanifest) need no session.
   if (/\.[a-z0-9]+$/i.test(pathname)) return NextResponse.next();
 
   // The landing page is for signed-out visitors; signed-in visitors go to the app.

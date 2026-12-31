@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
-import { KeyRound, Loader2, Wallet } from "lucide-react";
+import { KeyRound, Loader2 } from "lucide-react";
 import {
   clearAuthError,
   finishPasskeySignIn,
@@ -12,6 +12,7 @@ import {
   type AuthFailure,
 } from "@/app/actions/auth";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { BrandLogo } from "@/components/brand-logo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PASSKEY_UNSUPPORTED, passkeyBrowserError } from "@/lib/passkeys";
 import { cn } from "@/lib/utils";
@@ -93,9 +94,7 @@ export function AuthForm({
     <Card className="w-full max-w-sm">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <span className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Wallet className="size-4" />
-          </span>
+          <BrandLogo className="size-8 shrink-0" />
           Wealth Tracker
         </CardTitle>
       </CardHeader>

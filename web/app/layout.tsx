@@ -16,6 +16,11 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Wealth Tracker",
   description: "Track fixed deposits, recurring deposits, stocks, bonds and mutual funds",
+  appleWebApp: {
+    capable: true,
+    title: "Wealth Tracker",
+    statusBarStyle: "black-translucent",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

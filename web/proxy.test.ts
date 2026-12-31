@@ -40,4 +40,16 @@ describe("proxy: landing page and sign-in redirects", () => {
     expect(res.status).toBe(308);
     expect(new URL(res.headers.get("location")!).pathname).toBe("/");
   });
+
+  it.each([
+    "/manifest.webmanifest",
+    "/apple-icon.png",
+    "/icon.svg",
+    "/icon-192.png",
+    "/icon-512.png",
+    "/icon-maskable-512.png",
+  ])("lets %s through with or without a session", (path) => {
+    expect(isPassThrough(proxy(req(path, false)))).toBe(true);
+    expect(isPassThrough(proxy(req(path, true)))).toBe(true);
+  });
 });

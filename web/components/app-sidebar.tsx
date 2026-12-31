@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChartPie, LayoutDashboard, Trash2, Wallet } from "lucide-react";
+import { ChartPie, LayoutDashboard, Trash2 } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 import { PortfolioSidebarNav } from "@/components/portfolio/portfolio-sidebar-nav";
 import {
   Sidebar,
@@ -23,10 +24,8 @@ export function AppSidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" render={<Link href="/dashboard" />}>
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                <Wallet className="size-4" />
-              </div>
+            <SidebarMenuButton size="lg" className="[&_svg]:size-8" render={<Link href="/dashboard" />}>
+              <BrandLogo className="size-8 shrink-0" />
               <span className="truncate text-[13.5px] font-semibold">Wealth Tracker</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
