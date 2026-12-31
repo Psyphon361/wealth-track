@@ -1,25 +1,37 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Loader2, TriangleAlert } from "lucide-react";
+import { ArrowRight, Calendar, Loader2, TriangleAlert } from "lucide-react";
 import { AssetTypeIcon } from "@/components/asset-type-icon";
 import { UpdateValueDialog } from "@/components/portfolio/update-value-dialog";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { apiGet } from "@/lib/api";
 import { getAssetEntry } from "@/lib/asset-catalog";
 import {
-  attentionToggleLabel,
+  actionCount,
   attentionTotal,
+  cappedCountText,
   dueText,
   holdingHref,
   lastUpdatedText,
   maturingAmountText,
   maturingLine,
+  maturingStripText,
+  maturingSumText,
   rateText,
   sipHref,
-  visibleRows,
+  sipsStripText,
+  sipsSumText,
+  staleStripText,
 } from "@/lib/attention";
 import { formatINR } from "@/lib/format";
 import { notify } from "@/lib/notify";
@@ -43,36 +55,117 @@ export function AttentionCard({
   const total = attentionTotal(attention);
   if (total === 0) return null;
 
+  return <AttentionStrip attention={attention} onChanged={onChanged} total={total} />;
+}
+
+function AttentionStrip({
+  attention,
+  onChanged,
+  total,
+}: {
+  attention: Attention;
+  onChanged: () => void;
+  total: number;
+}) {
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [loadingKey, setLoadingKey] = useState<string | null>(null);
+  const [updating, setUpdating] = useState<{ item: AttentionStale; row: HoldingRow } | null>(null);
+  const sheetOpenRef = useRef(false);
+  const fetchGenRef = useRef(0);
+  const hasAction = actionCount(attention) > 0;
+  const UrgencyIcon = hasAction ? TriangleAlert : Calendar;
+  const segments = [
+    maturingStripText(attention.maturing, attention.counts.maturing),
+    staleStripText(attention.counts.stale),
+    sipsStripText(attention.sips, attention.counts.sips),
+  ].filter((segment) => segment !== null);
+
+  function handleSheetOpenChange(open: boolean) {
+    sheetOpenRef.current = open;
+    setSheetOpen(open);
+    if (!open) {
+      fetchGenRef.current += 1;
+      setLoadingKey(null);
+      setUpdating(null);
+    }
+  }
+
+  async function openUpdate(item: AttentionStale) {
+    const gen = ++fetchGenRef.current;
+    setLoadingKey(`${item.type}-${item.id}`);
+    try {
+      const res = await apiGet<HoldingDetailResponse>(`/holdings/${item.type}/${item.id}`);
+      if (gen !== fetchGenRef.current || !sheetOpenRef.current) return;
+      setUpdating({ item, row: res.item });
+    } catch (e) {
+      if (gen === fetchGenRef.current && sheetOpenRef.current) notify.error(e);
+    } finally {
+      if (gen === fetchGenRef.current) setLoadingKey(null);
+    }
+  }
+
   return (
-    <Card
-      size="sm"
-      className="min-w-0 gap-3 border border-primary/40 bg-primary/[0.04] px-4"
-    >
-      <div className="flex items-center gap-3">
+    <Sheet open={sheetOpen} onOpenChange={handleSheetOpenChange}>
+      <div
+        className={cn(
+          "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3.5 py-2.5 text-xs",
+          hasAction ? "border-amber-500/35 bg-amber-500/[0.06]" : "border-border bg-card",
+        )}
+      >
         <span
-          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary"
+          className={cn(
+            "flex size-6 shrink-0 items-center justify-center rounded-full",
+            hasAction ? "bg-amber-500/15 text-amber-600 dark:text-amber-300" : "bg-muted text-muted-foreground",
+          )}
           aria-hidden="true"
         >
-          <TriangleAlert className="size-4" />
+          <UrgencyIcon className="size-3.5" />
         </span>
-        <p className="num text-[15.4px] font-medium">Needs Attention · {total}</p>
+        <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-2 gap-y-1">
+          {segments.map((segment, index) => (
+            <span key={segment} className="min-w-0">
+              {index > 0 ? <span className="mr-2 text-border" aria-hidden="true">·</span> : null}
+              <span className="num">{segment}</span>
+            </span>
+          ))}
+        </div>
+        <SheetTrigger className="ml-auto flex shrink-0 items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          View upcoming <ArrowRight className="size-3.5" aria-hidden="true" />
+        </SheetTrigger>
       </div>
-      <div className="grid gap-3 lg:grid-cols-3">
-        {attention.maturing.length > 0 ? (
-          <MaturingGroup rows={attention.maturing} count={attention.counts.maturing} />
-        ) : null}
-        {attention.stale.length > 0 ? (
-          <StaleGroup
-            rows={attention.stale}
-            count={attention.counts.stale}
-            onChanged={onChanged}
-          />
-        ) : null}
-        {attention.sips.length > 0 ? (
-          <SipGroup rows={attention.sips} count={attention.counts.sips} />
-        ) : null}
-      </div>
-    </Card>
+      <SheetContent
+        side="right"
+        className="data-[side=right]:w-full data-[side=right]:sm:max-w-[420px] data-[nested-dialog-open]:pointer-events-none flex flex-col gap-0 p-0"
+      >
+        <SheetHeader className="border-b border-border px-4 py-3.5 pr-10">
+          <SheetTitle>{hasAction ? "Upcoming & Action Needed" : "Upcoming"}</SheetTitle>
+          <SheetDescription className="num">{total} {total === 1 ? "item" : "items"}</SheetDescription>
+        </SheetHeader>
+        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
+          {attention.counts.maturing > 0 ? (
+            <MaturingGroup rows={attention.maturing} count={attention.counts.maturing} />
+          ) : null}
+          {attention.counts.stale > 0 ? (
+            <StaleGroup
+              rows={attention.stale}
+              count={attention.counts.stale}
+              loadingKey={loadingKey}
+              onUpdate={openUpdate}
+            />
+          ) : null}
+          {attention.counts.sips > 0 ? (
+            <SipGroup rows={attention.sips} count={attention.counts.sips} />
+          ) : null}
+        </div>
+      </SheetContent>
+      <UpdateValueDialog
+        type={updating?.item.type ?? "cash"}
+        row={updating?.row ?? null}
+        name={updating?.item.name ?? ""}
+        onClose={() => setUpdating(null)}
+        onSaved={onChanged}
+      />
+    </Sheet>
   );
 }
 
@@ -81,43 +174,38 @@ function Group<T>({
   count,
   rows,
   render,
+  sum,
+  scheduled = false,
 }: {
   title: string;
   count: number;
   rows: T[];
   render: (row: T) => React.ReactNode;
+  sum?: string | null;
+  scheduled?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const toggle = attentionToggleLabel(rows.length, expanded);
+  const capped = cappedCountText(rows.length, count);
+  const Icon = scheduled ? Calendar : TriangleAlert;
   return (
     <section className="min-w-0 space-y-1.5" aria-label={title}>
-      <h3 className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-        {title} · <span className="num">{count}</span>
-      </h3>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <h3 className="flex items-center gap-1.5 text-xs font-medium">
+          <Icon className={cn("size-3.5 shrink-0", scheduled ? "text-muted-foreground" : "text-amber-600 dark:text-amber-300")} aria-hidden="true" />
+          <span>{title} · <span className="num">{count}</span></span>
+        </h3>
+        {sum ? <span className="num ml-auto text-right text-xs font-medium">{sum}</span> : null}
+      </div>
+      {capped ? <p className="num text-xs text-muted-foreground">{capped}</p> : null}
       <ul className="flex flex-col divide-y divide-border/50 overflow-hidden rounded-lg border border-border/60 bg-card">
-        {visibleRows(rows, expanded).map(render)}
+        {rows.map(render)}
       </ul>
-      {toggle ? (
-        <button
-          type="button"
-          onClick={() => setExpanded((o) => !o)}
-          aria-expanded={expanded}
-          className="flex w-fit items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {toggle}
-          <ChevronDown
-            className={cn("size-3.5 transition-transform", expanded && "rotate-180")}
-            aria-hidden="true"
-          />
-        </button>
-      ) : null}
     </section>
   );
 }
 
 const ROW = "flex items-center gap-2.5 px-3 py-2 text-[13.5px]";
 const NAME = "block truncate font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm";
-const SUB = "num block truncate text-xs text-muted-foreground";
+const SUB = "num block whitespace-normal text-xs text-muted-foreground";
 
 function TypeIcon({ type }: { type: AssetType }) {
   const entry = getAssetEntry(type);
@@ -136,6 +224,7 @@ function MaturingGroup({
       title="Maturing Soon"
       count={count}
       rows={rows}
+      sum={maturingSumText(rows, count)}
       render={(r) => {
         const rate = rateText(r.rate);
         return (
@@ -163,72 +252,46 @@ function MaturingGroup({
 function StaleGroup({
   rows,
   count,
-  onChanged,
+  loadingKey,
+  onUpdate,
 }: {
   rows: AttentionStale[];
   count: number;
-  onChanged: () => void;
+  loadingKey: string | null;
+  onUpdate: (item: AttentionStale) => void;
 }) {
-  const [loadingKey, setLoadingKey] = useState<string | null>(null);
-  const [open, setOpen] = useState<{
-    item: AttentionStale;
-    row: HoldingRow;
-  } | null>(null);
-
-  async function openUpdate(item: AttentionStale) {
-    setLoadingKey(`${item.type}-${item.id}`);
-    try {
-      const res = await apiGet<HoldingDetailResponse>(
-        `/holdings/${item.type}/${item.id}`,
-      );
-      setOpen({ item, row: res.item });
-    } catch (e) {
-      notify.error(e);
-    } finally {
-      setLoadingKey(null);
-    }
-  }
-
   return (
-    <>
-      <Group
-        title="Stale Balances"
-        count={count}
-        rows={rows}
-        render={(r) => {
-          const key = `${r.type}-${r.id}`;
-          const busy = loadingKey === key;
-          return (
-            <li key={key} className={ROW}>
-              <TypeIcon type={r.type} />
-              <span className="min-w-0 flex-1">
-                <Link href={holdingHref(r.type, r.id)} className={NAME}>
-                  {r.name}
-                </Link>
-                <span className={SUB}>{lastUpdatedText(r.as_of)}</span>
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={loadingKey !== null}
-                onClick={() => openUpdate(r)}
-                aria-label={`Update ${r.name}`}
-              >
-                {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}
-                {busy ? "Loading…" : "Update"}
-              </Button>
-            </li>
-          );
-        }}
-      />
-      <UpdateValueDialog
-        type={open?.item.type ?? "cash"}
-        row={open?.row ?? null}
-        name={open?.item.name ?? ""}
-        onClose={() => setOpen(null)}
-        onSaved={onChanged}
-      />
-    </>
+    <Group
+      title="Stale Balances"
+      count={count}
+      rows={rows}
+      render={(r) => {
+        const key = `${r.type}-${r.id}`;
+        const busy = loadingKey === key;
+        return (
+          <li key={key} className={ROW}>
+            <TypeIcon type={r.type} />
+            <span className="min-w-0 flex-1">
+              <Link href={holdingHref(r.type, r.id)} className={NAME}>
+                {r.name}
+              </Link>
+              <span className={SUB}>{lastUpdatedText(r.as_of)}</span>
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={loadingKey !== null}
+              focusableWhenDisabled={busy}
+              onClick={() => onUpdate(r)}
+              aria-label={`Update ${r.name}`}
+            >
+              {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}
+              {busy ? "Loading…" : "Update"}
+            </Button>
+          </li>
+        );
+      }}
+    />
   );
 }
 
@@ -238,6 +301,8 @@ function SipGroup({ rows, count }: { rows: Attention["sips"]; count: number }) {
       title="SIPs This Week"
       count={count}
       rows={rows}
+      sum={sipsSumText(rows, count)}
+      scheduled
       render={(r) => {
         const href = sipHref(r.mutual_fund_id);
         return (

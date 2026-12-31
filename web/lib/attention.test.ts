@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   actionCount,
-  attentionToggleLabel,
   attentionTotal,
   cappedCountText,
   daysLeftText,
@@ -17,7 +16,6 @@ import {
   sipsStripText,
   sipsSumText,
   staleStripText,
-  visibleRows,
 } from "./attention";
 import type { AttentionMaturing, AttentionSip } from "./types";
 
@@ -38,18 +36,6 @@ describe("attention helpers", () => {
       counts: { maturing: 25, stale: 2, sips: 1 },
     };
     expect(attentionTotal(a)).toBe(28);
-  });
-
-  it("slices rows to three unless expanded", () => {
-    const rows = [1, 2, 3, 4, 5];
-    expect(visibleRows(rows, false)).toEqual([1, 2, 3]);
-    expect(visibleRows(rows, true)).toEqual(rows);
-  });
-
-  it("toggle label only when more than three", () => {
-    expect(attentionToggleLabel(3, false)).toBeNull();
-    expect(attentionToggleLabel(5, false)).toBe("Show All 5");
-    expect(attentionToggleLabel(5, true)).toBe("Show Less");
   });
 
   it("days left text", () => {

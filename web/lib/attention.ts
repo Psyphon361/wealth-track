@@ -1,9 +1,6 @@
 import { formatDate, formatINR } from "./format";
 import type { Attention, AttentionMaturing, AttentionSip } from "./types";
 
-/** Rows shown per group before "Show All". */
-export const ATTENTION_PREVIEW = 3;
-
 /** Total items needing attention (the true counts, not the capped lists). */
 export function attentionTotal(a: Attention): number {
   return a.counts.maturing + a.counts.stale + a.counts.sips;
@@ -71,17 +68,6 @@ export function sipsStripText(rows: AttentionSip[], count: number): string | nul
 export function cappedCountText(shown: number, total: number): string | null {
   if (total <= shown) return null;
   return `Showing ${shown} of ${total}`;
-}
-
-/** The first few rows, or all returned rows when expanded. */
-export function visibleRows<T>(rows: T[], expanded: boolean): T[] {
-  return expanded ? rows : rows.slice(0, ATTENTION_PREVIEW);
-}
-
-/** Toggle label, or null when every row already fits: "Show All 5" / "Show Less". */
-export function attentionToggleLabel(total: number, expanded: boolean): string | null {
-  if (total <= ATTENTION_PREVIEW) return null;
-  return expanded ? "Show Less" : `Show All ${total}`;
 }
 
 /** "Today", "Tomorrow" or "In 12 days". */
