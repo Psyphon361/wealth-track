@@ -37,8 +37,7 @@ import {
 } from "./use-holdings-query";
 
 const SKELETON_ROWS = 5;
-const STICKY_ACTIONS =
-  "sticky right-0 z-10 bg-card/95 backdrop-blur-xs shadow-[-8px_0_12px_-10px_rgba(0,0,0,0.65)]";
+const STICKY_ACTIONS = "sticky right-0 z-10 bg-background";
 
 const storageKey = (type: string) => `wt.portfolio.columns.${type}`;
 

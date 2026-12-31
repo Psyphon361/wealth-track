@@ -35,6 +35,19 @@ describe("pickTicks", () => {
     const labels = ticks.map((t) => tickLabel(t, "all"));
     expect(new Set(labels).size).toBe(labels.length);
   });
+  it("keeps monthly spacing across a 15-month All range", () => {
+    const ticks = pickTicks(days("2025-10-01", 457), "all")!;
+    expect(ticks).toEqual([
+      "2025-10-01",
+      "2025-12-01",
+      "2026-02-01",
+      "2026-04-01",
+      "2026-06-01",
+      "2026-08-01",
+      "2026-10-01",
+      "2026-12-01",
+    ]);
+  });
 });
 
 describe("isStale", () => {

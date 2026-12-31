@@ -57,8 +57,10 @@ export function pickTicks(dates: string[], range: NetWorthRange): string[] | und
   if (range === "all") {
     const [y0] = parts(dates[0]);
     const [y1] = parts(dates[dates.length - 1]);
-    if (y1 - y0 > 2) ticks = firstOf((y, m) => `${y}-${Math.floor((m - 1) / 3)}`);
-    if (ticks.length > 8) ticks = firstOf((y) => `${y}`);
+    if (y1 - y0 > 2) {
+      ticks = firstOf((y, m) => `${y}-${Math.floor((m - 1) / 3)}`);
+      if (ticks.length > 8) ticks = firstOf((y) => `${y}`);
+    }
   }
   // Thin evenly if still too many (e.g. 1Y monthly = 12-13).
   if (ticks.length > 8) {
