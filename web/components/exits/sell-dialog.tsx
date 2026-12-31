@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden } from "@/lib/privacy";
+
 import { useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -384,6 +386,7 @@ export function SellDialog({
   /** Runs after a successful sale (the dialog should close). */
   onDone?: () => void;
 }) {
+  usePrivacyHidden();
   const subject = useMemo(
     () => (row ? sellSubject(type, row, name) : null),
     [type, row, name],

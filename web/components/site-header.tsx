@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { useBreadcrumbLabelValue } from "@/components/breadcrumb-label";
 import { GlobalSearch } from "@/components/search/global-search";
+import { PrivacyToggle } from "@/components/privacy-toggle";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserMenu } from "@/components/user-menu";
 import { Separator } from "@/components/ui/separator";
@@ -101,6 +102,7 @@ export function SiteHeader() {
       </Breadcrumb>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <GlobalSearch />
+        <PrivacyToggle />
         <AddMenu />
         <UserMenu />
       </div>

@@ -1,5 +1,5 @@
 import { AssetForm } from "@/components/forms/asset-form";
-import { formatDate, formatINR, formatPct } from "@/lib/format";
+import { formatDate, formatINR, formatMarketINR, formatPct } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   GOLD_FORM_LABELS,
@@ -86,7 +86,7 @@ export const goldConfig: GridConfig<GoldItem> = {
         r.rate_per_gram === null ? (
           "—"
         ) : (
-          <span className="num">{formatINR(r.rate_per_gram)}/g</span>
+          <span className="num">{formatMarketINR(r.rate_per_gram)}/g</span>
         ),
       sub: r.rate_date ? `IBJA, ${formatDate(r.rate_date)}` : undefined,
     }),
@@ -102,7 +102,7 @@ export const goldConfig: GridConfig<GoldItem> = {
         value:
           r.rate_per_gram === null
             ? "No rate yet – valued at cost"
-            : `${formatINR(r.rate_per_gram)}/g${r.rate_date ? ` · IBJA, ${formatDate(r.rate_date)}` : ""}`,
+            : `${formatMarketINR(r.rate_per_gram)}/g${r.rate_date ? ` · IBJA, ${formatDate(r.rate_date)}` : ""}`,
         figure: r.rate_per_gram !== null,
       },
       {

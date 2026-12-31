@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden } from "@/lib/privacy";
+
 import { useEffect, useState } from "react";
 import { Area, AreaChart, CartesianGrid, Line, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
@@ -21,7 +23,7 @@ import { Loader2, Maximize2, X } from "lucide-react";
 import { toApiMessage } from "@/lib/api";
 import { formatDateShortMonth as formatDate } from "@/lib/chart-ticks";
 import { pickTicks, tickLabel } from "@/lib/chart-ticks";
-import { formatINR, formatINRCompact } from "@/lib/format";
+import { formatINR, formatINRCompact, formatSignedINR } from "@/lib/format";
 import {
   getCachedNetWorth,
   loadNetWorth,
@@ -57,6 +59,7 @@ type ErrorState = {
 } | null;
 
 export function NetWorthChart({ data }: { data: DashboardResponse }) {
+  usePrivacyHidden();
   const [range, setRange] = useState<NetWorthRange>("1y");
   const [last, setLast] = useState<NetWorthHistory | null>(null);
   const [errorState, setErrorState] = useState<ErrorState>(null);
@@ -235,8 +238,7 @@ function GrowthLine({
     <p className="text-xs whitespace-nowrap text-muted-foreground">
       Growth ({rangeLabel}){" "}
       <span className={cn("num font-medium", growthTone)}>
-        {growth > 0 ? "+" : ""}
-        {formatINR(growth)}
+        {formatSignedINR(growth)}
       </span>
     </p>
   );
@@ -255,6 +257,7 @@ function ChartBody({
   up: boolean;
   fill?: boolean;
 }) {
+  usePrivacyHidden();
   if (!shown && loading) {
     return (
       <Skeleton

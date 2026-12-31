@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden } from "@/lib/privacy";
+
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useReportBusy } from "../form-disabled";
@@ -24,7 +26,7 @@ import {
 import { apiPost } from "@/lib/api";
 import { invalidateNetWorth } from "@/lib/networth-cache";
 import { markHoldingsStale } from "@/lib/holdings-cache";
-import { formatDate, formatINR } from "@/lib/format";
+import { formatDate, formatINR, formatPersonalNav } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import {
   defaultSelected,
@@ -60,10 +62,6 @@ const units3 = new Intl.NumberFormat("en-IN", {
   minimumFractionDigits: 3,
   maximumFractionDigits: 3,
 });
-const nav4 = new Intl.NumberFormat("en-IN", {
-  minimumFractionDigits: 4,
-  maximumFractionDigits: 4,
-});
 
 function subLine(r: CasPreviewRow): string {
   const parts = [r.amc];
@@ -83,6 +81,7 @@ export function CasPreviewStep({
   onBack: () => void;
   onImported: (result: CasCommitResult) => void;
 }) {
+  usePrivacyHidden();
   const { rows } = preview;
   const [selected, setSelected] = useState<Set<string>>(
     () => defaultSelected(rows),
@@ -218,7 +217,7 @@ export function CasPreviewStep({
                     {formatINR(r.invested_amount)}
                   </TableCell>
                   <TableCell className="num text-right">
-                    {nav4.format(r.avg_nav)}
+                    {formatPersonalNav(r.avg_nav)}
                   </TableCell>
                   <TableCell className="num">
                     {r.purchase_date ? formatDate(r.purchase_date) : "—"}

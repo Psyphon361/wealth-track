@@ -1,5 +1,6 @@
+import { usePrivacyHidden } from "@/lib/privacy";
 import { TrendingDown, TrendingUp } from "lucide-react";
-import { formatINR, formatPct } from "@/lib/format";
+import { formatINR, formatPct, formatSignedINR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { DashboardResponse } from "@/lib/types";
 import { gainTone } from "@/components/portfolio/grid/gain-cell";
@@ -27,8 +28,7 @@ function DayChange({ data }: { data: DashboardResponse }) {
           "—"
         ) : (
           <>
-            {sign}
-            {formatINR(change)}
+            {formatSignedINR(change)}
           </>
         )}
       </p>
@@ -45,6 +45,7 @@ function DayChange({ data }: { data: DashboardResponse }) {
 
 /** Invested, gain / loss and 1-day change, shown under the net worth figure. */
 export function SummaryStats({ data }: { data: DashboardResponse }) {
+  usePrivacyHidden();
   const gain = data.total_gain;
   const tone = gainTone(gain);
   const sign = gain > 0 ? "+" : "";
@@ -61,8 +62,7 @@ export function SummaryStats({ data }: { data: DashboardResponse }) {
       <div className="min-w-0">
         <Label>Gain / loss</Label>
         <p className={cn("num text-base font-semibold whitespace-nowrap", tone)}>
-          {sign}
-          {formatINR(gain)}
+          {formatSignedINR(gain)}
         </p>
         <p className={cn("num flex items-center gap-1 text-xs whitespace-nowrap", tone)}>
           {gain !== 0 ? <Icon className="size-3" aria-hidden /> : null}

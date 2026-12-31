@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden, MASKED_FIGURE } from "@/lib/privacy";
+
 import { useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import {
   caretAfterChars,
@@ -190,6 +192,7 @@ export function TextField<TIn extends FieldValues, TOut>({
   /** Force uppercase as the user types. */
   uppercase?: boolean;
 }) {
+  const privacyHidden = usePrivacyHidden();
   const numeric = inputMode !== undefined;
   const readOnly = useFieldReadOnly(name);
   const locked = useFormDisabled() || readOnly;
@@ -201,7 +204,14 @@ export function TextField<TIn extends FieldValues, TOut>({
         <Field data-invalid={fieldState.invalid} className="gap-1.5">
           <Label id={name} label={label} required={required} />
           <div className="relative">
-            {decimals !== undefined ? (
+            {readOnly && adornment === "₹" && privacyHidden ? (
+              <Input
+                id={name}
+                value={MASKED_FIGURE}
+                disabled
+                className="num pl-6 text-right"
+              />
+            ) : decimals !== undefined ? (
               <GroupedInput
                 id={name}
                 inputMode={inputMode}

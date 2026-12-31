@@ -1,7 +1,7 @@
 import { AssetForm } from "@/components/forms/asset-form";
 import { maturityKpi } from "@/components/holding-detail/utils";
 import { StalePill } from "@/components/portfolio/stale-pill";
-import { formatDate, formatINR, formatPct } from "@/lib/format";
+import { formatDate, formatINR, formatPct, formatSignedINR } from "@/lib/format";
 import { PF_KIND_LABELS, type PfItem } from "@/lib/types";
 import type { GridConfig } from "../types";
 import { createColumnKit } from "./shared";
@@ -51,7 +51,7 @@ export const pfConfig: GridConfig<PfItem> = {
           {r.stale ? <StalePill /> : null}
         </span>
         {r.monthly_contribution != null ? (
-          <span className="text-xs text-muted-foreground num">+{formatINR(r.monthly_contribution)}/mo</span>
+          <span className="text-xs text-muted-foreground num">{formatSignedINR(r.monthly_contribution)}/mo</span>
         ) : null}
       </span>
     )),

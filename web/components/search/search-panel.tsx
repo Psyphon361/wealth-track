@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden } from "@/lib/privacy";
+
 import {
   useCallback,
   useDeferredValue,
@@ -71,6 +73,7 @@ function Hint({ keys, label }: { keys: string[]; label: string }) {
 }
 
 export function SearchPanel({ variant, inputRef, isMac, keyboardOpen, onClose, onNavigated }: SearchPanelProps) {
+  usePrivacyHidden();
   const mobile = variant === "mobile";
   const router = useRouter();
   const pathname = usePathname();

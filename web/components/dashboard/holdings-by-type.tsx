@@ -13,7 +13,7 @@ import {
 import { getAssetEntry } from "@/lib/asset-catalog";
 import { assetColor } from "@/lib/asset-colors";
 import { groupRows } from "@/lib/dashboard-groups";
-import { formatINR, formatPct } from "@/lib/format";
+import { formatINR, formatPct, formatSignedINR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ASSET_TYPE_LABELS, type DashboardResponse } from "@/lib/types";
 
@@ -26,7 +26,7 @@ function tone(n: number | null): string {
 }
 
 function signed(n: number): string {
-  return n > 0 ? `+${formatINR(n)}` : formatINR(n);
+  return formatSignedINR(n);
 }
 
 function signedPct(n: number): string {

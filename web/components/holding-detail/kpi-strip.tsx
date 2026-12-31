@@ -2,7 +2,7 @@ import { TrendingDown, TrendingUp } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { gainTone } from "@/components/portfolio/grid/gain-cell";
 import type { DetailKpi } from "@/components/portfolio/grid/types";
-import { formatDate, formatINR, formatPct } from "@/lib/format";
+import { formatDate, formatINR, formatPct, formatSignedINR } from "@/lib/format";
 import { xirrKpi, xirrStartDate } from "@/lib/xirr";
 import { cn } from "@/lib/utils";
 import type { HoldingRow } from "@/lib/types";
@@ -60,8 +60,7 @@ export function KpiStrip({
               tone,
             )}
           >
-            {sign}
-            {formatINR(gain)}
+            {formatSignedINR(gain)}
           </p>
           <p className={cn("num flex items-center gap-1 text-xs", tone)}>
             {gain !== 0 ? <Icon className="size-3" aria-hidden /> : null}

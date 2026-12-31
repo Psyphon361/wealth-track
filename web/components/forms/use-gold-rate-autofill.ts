@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { UseFormSetValue } from "react-hook-form";
 import { apiGet, toApiMessage } from "@/lib/api";
-import { formatDate, formatINR } from "@/lib/format";
+import { formatDate, formatMarketINR } from "@/lib/format";
 import type { GoldRateResponse } from "@/lib/types";
 import { useFieldReadOnly } from "./form-disabled";
 
@@ -112,7 +112,7 @@ export function useGoldRateAutofill({
   if (!result || result.key !== wantKey) return `Fetching ${metal} rate…`;
   if (result.kind === "error") return result.message;
   if (!readyRate || fillText === null || invested !== autoText) return null;
-  const base = `${formatINR(readyRate.rate_per_gram)}/g × ${weightNum.toFixed(3)} g (IBJA, ${formatDate(readyRate.rate_date)})`;
+  const base = `${formatMarketINR(readyRate.rate_per_gram)}/g × ${weightNum.toFixed(3)} g (IBJA, ${formatDate(readyRate.rate_date)})`;
   return readyRate.rate_date !== readyRate.requested_date
     ? `${base}, last rate before ${formatDate(readyRate.requested_date)}`
     : base;

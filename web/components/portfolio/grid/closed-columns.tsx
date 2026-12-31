@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { createColumnHelper } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { closedOnDate, closedStatus, realisedGain, receivedAmount } from "@/lib/closed";
-import { formatDate, formatINR } from "@/lib/format";
+import { formatDate, formatINR, formatSignedINR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { HoldingRow } from "@/lib/types";
 import type { gridFeatures } from "./features";
@@ -102,8 +102,7 @@ export function withClosedColumns<TRow extends HoldingRow>(
         dash
       ) : (
         <span className={cn("num whitespace-nowrap", gainTone(v))}>
-          {v > 0 ? "+" : ""}
-          {formatINR(v)}
+          {formatSignedINR(v)}
         </span>
       );
     }),

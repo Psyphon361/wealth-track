@@ -240,7 +240,8 @@ web/            Next.js 16 (App Router, TS) + Tailwind v4 + shadcn (base-ui flav
   lib/networth-range.ts  chart maths: growth over the range (change in current − invested) and the Y axis domain (networth-range.test.ts)
   lib/asset-catalog.ts  asset-type registry (title, hint, icon, group) for the /add gallery; its order drives Portfolio navigation, the Add menu, the /add gallery and the /portfolio redirect — add new asset classes here
   lib/portfolio-nav.ts  shared Portfolio navigation groups, order, labels, path helpers and Add button labels; shared counts from /dashboard (active + closed), refreshed on holdings-cache changes (vitest tests in portfolio-nav.test.ts)
-  lib/notify.ts         toast helpers — render API message/description only
+  lib/privacy.ts        reactive amount masking store, persisted in localStorage (wt.privacy); PrivacyProvider initializes it, PrivacyToggle in SiteHeader toggles it (H), PrivacyText reactively masks API prose (SPEC §5)
+  lib/notify.ts         toast helpers — render API message/description with reactive privacy masking
   lib/auth.ts           server-only: auth cookie names and options, token types, safeNext, apiAuthFetch (replaces lib/session.ts)
 docs/           SPEC.md (behaviour), STATUS.md (progress/open items), HANDOFF.md (session resume notes), DEPLOY.md (Vercel+Neon), PLAN.md (original plan, historical)
 .github/workflows/api-deploy.yml   on push to main touching api/: API tests first (`tests` job calls ci-api.yml), then alembic upgrade head on prod (only if the tests pass), then Vercel API deploy hook

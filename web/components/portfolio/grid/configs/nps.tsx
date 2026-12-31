@@ -5,7 +5,7 @@ import {
   type NpsItem,
   type NpsScheme,
 } from "@/lib/types";
-import { formatDate, formatINR, formatPct } from "@/lib/format";
+import { formatDate, formatINR, formatPct, formatSignedINR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { gainTone } from "../gain-cell";
 import type { GridConfig } from "../types";
@@ -110,8 +110,7 @@ export const npsConfig: GridConfig<NpsItem> = {
         label: "1-day change",
         value: (
           <span className={cn("num", tone)}>
-            {sign}
-            {formatINR(r.day_change)}
+            {formatSignedINR(r.day_change)}
           </span>
         ),
         sub: (
@@ -139,8 +138,7 @@ export const npsConfig: GridConfig<NpsItem> = {
         label: "Gain",
         value: (
           <span className={cn("num", gainTone(r.gain))}>
-            {r.gain > 0 ? "+" : ""}
-            {formatINR(r.gain)} ({r.gain > 0 ? "+" : ""}
+            {formatSignedINR(r.gain)} ({r.gain > 0 ? "+" : ""}
             {formatPct(r.gain_pct)})
           </span>
         ),

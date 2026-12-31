@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden } from "@/lib/privacy";
+
 import { useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -220,6 +222,7 @@ export function BuyDialog({
   /** Runs after a successful buy (the dialog should close). */
   onDone?: () => void;
 }) {
+  usePrivacyHidden();
   // True while the form saves: the dialog can't be dismissed then.
   const [busy, setBusy] = useState(false);
   const finish = onDone ?? onClose;

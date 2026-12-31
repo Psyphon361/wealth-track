@@ -320,7 +320,7 @@ Reference checks: FD 100000 @ 7% quarterly, start 2025-10-24, 1y, on 2026-10-24 
 - `web/lib/duplicates.ts` reads the 409 (`readDuplicates`), adds the flag (`confirmDuplicatePath`) and builds the link (`duplicateHref`, `/portfolio/{type}/{id}`).
 - SIP creates have their own duplicate check (§8a).
 
-### Message contract (toasts render these verbatim)
+### Message contract (toasts render these verbatim, with ₹ amounts masked in Privacy Mode)
 - POST 201 → record + `message` ("Fixed deposit added" / "Recurring deposit added" / "Stock added" / "Bond added" / "Mutual fund added" / "Gold added" (or "Silver added" for silver) / "Cash & Savings added" / "EPF & PPF added" / "NPS added" / "Other added") + `description` (holding name: FD/RD bank[ · label], stock/bond name, MF scheme_name, gold or silver name, cash name, EPF & PPF name, NPS scheme name, Other name).
 - PUT 200 → record + `message: "Changes saved"` + description.
 - DELETE **200** → `{message: "<Type> deleted", description}` (gold rows: "Gold deleted" / "Silver deleted"; their 404 reads "Gold & Silver not found"). The web delete toast is a plain API message toast.
@@ -337,6 +337,8 @@ Reference checks: FD 100000 @ 7% quarterly, start 2025-10-24, 1y, on 2026-10-24 
   - 401 refresh, or any route with a missing/invalid/expired access token → "Not authorised" / "Your session may have expired. Log in again."
 
 ## 5. Web app
+
+- Privacy mode: the eye button in the top bar, or H outside editable fields and overlays, hides personal rupee amounts throughout the signed-in UI, including charts, search, toasts, previews and locked monetary edit fields. API toast and duplicate-dialog text follows §4, with rupee figures masked live in privacy mode. Percentages, interest rates, dates, counts, public market prices and NAVs, and editable form inputs stay readable. Personal average MF NAV is masked. The preference persists in localStorage (`wt.privacy`) and syncs across tabs. The toggle updates the UI without resetting form or grid state.
 
 - Pages: `/dashboard` Dashboard (top to bottom: the matured-holdings card when there is one, a hero row, then the holdings-by-type table).
   - Matured holdings to settle (`web/components/dashboard/unsettled-prompt.tsx`): shown at the top only when `unsettled.count` is above 0. Title "N matured holdings to settle · ₹X" ("matured holding" for one), then "This money left your totals. Tell us where it went." Rows: icon, name, "Matured {date}", amount and a Settle link to `/portfolio/{type}/{id}?settle=1` (opens the settle dialog). Three rows show; "Show All N" / "Show Less" appears beyond that. Data from `unsettled` in `/api/dashboard` (§8b).

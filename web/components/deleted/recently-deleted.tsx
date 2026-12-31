@@ -1,5 +1,7 @@
 "use client";
 
+import { maskRupeeText, usePrivacyHidden } from "@/lib/privacy";
+
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArchiveRestore, Loader2, Trash2 } from "lucide-react";
 import { AssetTypeIcon } from "@/components/asset-type-icon";
@@ -29,7 +31,7 @@ function DeletedRow({
     >
       <AssetTypeIcon icon={Icon} />
       <div className="min-w-0 flex-1 basis-40">
-        <p className="text-[13.5px] font-medium break-words">{item.name}</p>
+        <p className="text-[13.5px] font-medium break-words">{maskRupeeText(item.name)}</p>
         <p className="text-xs text-muted-foreground">
           {item.type_label} · Deleted{" "}
           <span className="num">{formatDate(item.deleted_at)}</span>
@@ -58,6 +60,7 @@ function DeletedRow({
 }
 
 export function RecentlyDeleted() {
+  usePrivacyHidden();
   const [items, setItems] = useState<DeletedHolding[] | null>(null);
   const [error, setError] = useState<ApiMessage | null>(null);
   const [busyKeys, setBusyKeys] = useState<Set<string>>(new Set());

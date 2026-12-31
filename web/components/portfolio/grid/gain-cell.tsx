@@ -1,5 +1,5 @@
 import { TrendingDown, TrendingUp } from "lucide-react";
-import { formatINR, formatPct } from "@/lib/format";
+import { formatPct, formatSignedINR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function gainTone(gain: number): string {
@@ -23,8 +23,7 @@ export function GainCell({
         gainTone(gain),
       )}
     >
-      {sign}
-      {formatINR(gain)}
+      {formatSignedINR(gain)}
       <span className="flex items-center gap-0.5 text-[11px] opacity-80">
         {gain > 0 ? (
           <TrendingUp className="size-3" aria-hidden />

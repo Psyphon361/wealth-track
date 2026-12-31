@@ -1,5 +1,5 @@
 import { AssetForm } from "@/components/forms/asset-form";
-import { formatDate, formatINR, formatPct } from "@/lib/format";
+import { formatDate, formatINR, formatMarketINR, formatPct } from "@/lib/format";
 import { maturityKpi } from "@/components/holding-detail/utils";
 import { BOND_TYPE_LABELS, type BondItem, type BondMaster } from "@/lib/types";
 import { XIRR_HINT } from "@/lib/xirr";
@@ -83,13 +83,13 @@ export const bondConfig: GridConfig<BondItem> = {
     kit.number("quantity", (r) => r.quantity, (n) => String(n)),
     kit.text(
       "face_value",
-      (r) => (r.face_value === null ? null : formatINR(r.face_value)),
+      (r) => (r.face_value === null ? null : formatMarketINR(r.face_value)),
       (r) =>
         r.face_value === null ? (
           <span className="text-muted-foreground">—</span>
         ) : (
           <span className="num whitespace-nowrap">
-            {formatINR(r.face_value)}
+            {formatMarketINR(r.face_value)}
           </span>
         ),
     ),
@@ -146,7 +146,7 @@ export const bondConfig: GridConfig<BondItem> = {
         },
         {
           label: "Face value",
-          value: b.face_value == null ? null : formatINR(b.face_value),
+          value: b.face_value == null ? null : formatMarketINR(b.face_value),
           figure: true,
         },
         {

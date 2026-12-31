@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden } from "@/lib/privacy";
+
 import { useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
@@ -217,6 +219,7 @@ export function SettleDialog({
   /** Runs after a successful settlement (the dialog should close). */
   onDone?: () => void;
 }) {
+  usePrivacyHidden();
   const subject = useMemo(
     () => (row ? settleSubject(type, row, name) : null),
     [type, row, name],

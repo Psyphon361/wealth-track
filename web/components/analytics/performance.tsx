@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden } from "@/lib/privacy";
+
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ANALYTICS_GROWTH_PATH, ANALYTICS_RETURNS_PATH } from "@/lib/analytics";
@@ -50,6 +52,7 @@ function Skeletons({ count }: { count: number }) {
 }
 
 export function Performance() {
+  usePrivacyHidden();
   const growth = useAnalyticsSection<AnalyticsGrowth>(ANALYTICS_GROWTH_PATH);
   const returns = useAnalyticsSection<AnalyticsReturns>(ANALYTICS_RETURNS_PATH);
   const g = growth.state;

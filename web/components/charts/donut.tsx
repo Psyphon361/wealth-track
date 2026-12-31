@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden, isPrivacyHidden, MASKED_INR_COMPACT } from "@/lib/privacy";
+
 import { useEffect, useState } from "react";
 import { Pie, PieChart, Sector } from "recharts";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
@@ -31,6 +33,7 @@ interface DonutProps {
 const GROW = 4;
 
 function compact2(n: number): string {
+  if (isPrivacyHidden()) return MASKED_INR_COMPACT;
   const sign = n < 0 ? "-" : "";
   const a = Math.abs(n);
   if (a >= 1e7) return `${sign}₹${(a / 1e7).toFixed(2)}Cr`;
@@ -48,6 +51,7 @@ export function Donut({
   ariaLabel,
   className,
 }: DonutProps) {
+  usePrivacyHidden();
   const [inner, setInner] = useState<string | null>(null);
   const [animate, setAnimate] = useState(true);
   const controlled = activeKey !== undefined;

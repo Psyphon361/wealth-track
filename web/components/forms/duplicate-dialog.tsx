@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { PrivacyText } from "@/components/privacy-text";
 import { readDuplicates, type DuplicateMatch } from "@/lib/duplicates";
 
 export interface DuplicateDialogProps {
@@ -52,8 +53,12 @@ export function DuplicateDialog({
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{message}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
+          <AlertDialogTitle>
+            <PrivacyText text={message} />
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            <PrivacyText text={description} />
+          </AlertDialogDescription>
         </AlertDialogHeader>
         {matches.length ? (
           <ul className="flex flex-col gap-1 text-[13.5px]">
@@ -64,7 +69,7 @@ export function DuplicateDialog({
                   onClick={onCancel}
                   className="underline underline-offset-3 hover:text-foreground"
                 >
-                  {m.name}
+                  <PrivacyText text={m.name} />
                 </Link>
               </li>
             ))}

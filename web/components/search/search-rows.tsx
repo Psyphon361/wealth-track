@@ -20,6 +20,7 @@ import { CommandItem } from "@/components/ui/command";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getAssetEntry } from "@/lib/asset-catalog";
 import { formatINR, formatPct } from "@/lib/format";
+import { maskRupeeText, MASKED_INR } from "@/lib/privacy";
 import type { NotesSnippet, SearchIndexItem, StaticEntry, TextRange } from "@/lib/search/types";
 import { cn } from "@/lib/utils";
 import type { Row } from "./search-model";
@@ -54,6 +55,32 @@ function Highlight({ text, ranges }: { text: string; ranges: TextRange[] }) {
   });
   if (pos < text.length) parts.push(text.slice(pos));
   return <>{parts}</>;
+}
+
+function NotesHighlight({ text, ranges }: NotesSnippet) {
+  const masked = maskRupeeText(text);
+  if (masked === text) return <Highlight text={text} ranges={ranges} />;
+
+  // Use the same amount pattern as maskRupeeText to translate the original
+  // highlight offsets. Any hit inside an amount highlights its entire mask.
+  const amounts = [...text.matchAll(/(?:[+\-−]\s*)?₹\d+(?:,\d+)*(?:\.\d+)?/g)];
+  function maskedOffset(offset: number, end: boolean): number {
+    let shift = 0;
+    for (const amount of amounts) {
+      const start = amount.index;
+      const finish = start + amount[0].length;
+      if (offset <= start) break;
+      if (offset < finish) return start + shift + (end ? MASKED_INR.length : 0);
+      shift += MASKED_INR.length - amount[0].length;
+    }
+    return offset + shift;
+  }
+
+  const maskedRanges = ranges.map(([start, end]): TextRange => [
+    maskedOffset(start, false),
+    maskedOffset(end, true),
+  ]);
+  return <Highlight text={masked} ranges={maskedRanges} />;
 }
 
 function iconFor(type: string): LucideIcon {
@@ -152,7 +179,7 @@ function HoldingBody({
         ) : null}
         {notes ? (
           <span className={cn("truncate text-muted-foreground/80", mobile ? "text-xs" : "text-[13px]")}>
-            <Highlight text={notes.text} ranges={notes.ranges} />
+            <NotesHighlight text={notes.text} ranges={notes.ranges} />
           </span>
         ) : null}
       </span>

@@ -5,7 +5,7 @@ import {
   type MfScheme,
   type MutualFundItem,
 } from "@/lib/types";
-import { formatDate, formatINR, formatPct } from "@/lib/format";
+import { formatDate, formatPct, formatPersonalNav, formatSignedINR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { gainTone } from "../gain-cell";
 import type { GridConfig } from "../types";
@@ -97,7 +97,7 @@ export const mfConfig: GridConfig<MutualFundItem> = {
     kit.text("category", (r) => MF_CATEGORY_LABELS[r.category]),
     kit.text("platform", (r) => r.platform),
     kit.number("units", (r) => r.units, (n) => units.format(n)),
-    kit.number("avg_nav", (r) => r.avg_nav, (n) => nav.format(n)),
+    kit.number("avg_nav", (r) => r.avg_nav, formatPersonalNav),
     kit.display("nav", (r) =>
       r.nav == null ? (
         <span className="text-muted-foreground">—</span>
@@ -133,8 +133,7 @@ export const mfConfig: GridConfig<MutualFundItem> = {
         label: "1-day change",
         value: (
           <span className={cn("num", tone)}>
-            {sign}
-            {formatINR(r.day_change)}
+            {formatSignedINR(r.day_change)}
           </span>
         ),
         sub: (
@@ -150,7 +149,7 @@ export const mfConfig: GridConfig<MutualFundItem> = {
       { label: "Category", value: MF_CATEGORY_LABELS[r.category] },
       { label: "Platform", value: r.platform },
       { label: "Units", value: units.format(r.units), figure: true },
-      { label: "Avg NAV", value: nav.format(r.avg_nav), figure: true },
+      { label: "Avg NAV", value: formatPersonalNav(r.avg_nav), figure: true },
       {
         label: "Current NAV",
         value:

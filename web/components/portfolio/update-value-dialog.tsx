@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden } from "@/lib/privacy";
+
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -54,6 +56,7 @@ export function UpdateValueDialog({
   onClose: () => void;
   onSaved?: () => void;
 }) {
+  usePrivacyHidden();
   // True while the form inside is saving: the dialog can't be dismissed then.
   const [busy, setBusy] = useState(false);
   const label = updateValueLabel(type);

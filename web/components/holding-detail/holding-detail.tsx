@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden } from "@/lib/privacy";
+
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -383,6 +385,7 @@ function TypedDetail<TRow extends HoldingRow>({
 }
 
 export function HoldingDetail({ type, id }: { type: AssetType; id: number }) {
+  usePrivacyHidden();
   switch (type) {
     case "fd":
       return <TypedDetail config={fdConfig} id={id} />;

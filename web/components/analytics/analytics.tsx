@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden } from "@/lib/privacy";
+
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -28,6 +30,7 @@ function isEmpty(data: AnalyticsOverview): boolean {
 }
 
 export function Analytics() {
+  usePrivacyHidden();
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const hasData = useRef(false);

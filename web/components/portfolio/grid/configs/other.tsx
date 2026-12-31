@@ -1,6 +1,6 @@
 import { AssetForm } from "@/components/forms/asset-form";
 import { cn } from "@/lib/utils";
-import { formatDate, formatINR, formatPct } from "@/lib/format";
+import { formatDate, formatINR, formatPct, formatSignedINR } from "@/lib/format";
 import type { OtherItem } from "@/lib/types";
 import { XIRR_HINT } from "@/lib/xirr";
 import type { GridConfig } from "../types";
@@ -76,8 +76,7 @@ export const otherConfig: GridConfig<OtherItem> = {
           dash
         ) : (
           <span className={cn("num whitespace-nowrap", gainTone(r.gain))}>
-            {r.gain > 0 ? "+" : ""}
-            {formatINR(r.gain)}
+            {formatSignedINR(r.gain)}
           </span>
         ),
     ),
@@ -110,7 +109,7 @@ export const otherConfig: GridConfig<OtherItem> = {
         value:
           r.gain == null
             ? null
-            : `${r.gain > 0 ? "+" : ""}${formatINR(r.gain)}${
+            : `${formatSignedINR(r.gain)}${
                 r.gain_pct == null ? "" : ` (${formatPct(r.gain_pct)})`
               }`,
         figure: true,

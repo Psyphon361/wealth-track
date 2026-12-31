@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden } from "@/lib/privacy";
+
 import { useCallback, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -358,6 +360,7 @@ function MfPortfolio() {
 }
 
 export function Portfolio({ type }: { type: AssetType }) {
+  usePrivacyHidden();
   switch (type) {
     case "fd":
       return <TypedPortfolio config={fdConfig} />;

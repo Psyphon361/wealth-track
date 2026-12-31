@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden } from "@/lib/privacy";
+
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,6 +31,7 @@ function writeSlab(slab: number) {
 }
 
 export function Tax() {
+  usePrivacyHidden();
   const [fy, setFy] = useState<number | null>(null);
   const path = fy === null ? ANALYTICS_TAX_PATH : `${ANALYTICS_TAX_PATH}?fy=${fy}`;
   const { state, retry, switching } = useAnalyticsSection<AnalyticsTax>(path);

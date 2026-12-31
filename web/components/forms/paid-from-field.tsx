@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden } from "@/lib/privacy";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   useWatch,
@@ -80,6 +82,7 @@ export function usePaidFrom<TIn extends FieldValues, TOut>({
   setValue: UseFormSetValue<TIn>;
   reinvest?: ReinvestPrefill | null;
 }): PaidFromState {
+  usePrivacyHidden();
   const editing = !!record;
   const values = useWatch({ control }) as Record<string, unknown>;
   const [cashId, setCashIdState] = useState<number | null>(

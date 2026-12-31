@@ -1,4 +1,5 @@
 import { Card } from "@/components/ui/card";
+import { PrivacyText } from "@/components/privacy-text";
 import type { DetailField } from "@/components/portfolio/grid/types";
 import { cn } from "@/lib/utils";
 
@@ -33,7 +34,7 @@ export function NotesSection({ notes }: { notes: string }) {
   return (
     <Card size="sm" className="gap-3 px-4">
       <h3 className={LABEL}>Notes</h3>
-      <p className="text-[13.5px] break-words whitespace-pre-wrap">{notes}</p>
+      <p className="text-[13.5px] break-words whitespace-pre-wrap"><PrivacyText text={notes} /></p>
     </Card>
   );
 }

@@ -1,22 +1,26 @@
 "use client";
 
+import { usePrivacyHidden } from "@/lib/privacy";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiGet } from "@/lib/api";
 import { ASSET_CATALOG, ASSET_GROUPS } from "@/lib/asset-catalog";
 import { reinvestNote } from "@/lib/paid-from";
-import { peekReinvest } from "@/lib/reinvest";
+import { peekReinvest, type ReinvestPrefill } from "@/lib/reinvest";
 import type { AssetType, DashboardResponse } from "@/lib/types";
 
 export function AssetGallery() {
+  usePrivacyHidden();
   const [counts, setCounts] = useState<Partial<Record<AssetType, number>>>({});
-  const [note, setNote] = useState<string | null>(null);
+  const [prefill, setPrefill] = useState<ReinvestPrefill | null>(null);
+  const note = prefill ? `${reinvestNote(prefill)} Pick what you bought.` : null;
 
   useEffect(() => {
     const p = peekReinvest();
     // Read after mount: sessionStorage does not exist during server rendering.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setNote(p ? `${reinvestNote(p)} Pick what you bought.` : null);
+    setPrefill(p);
   }, []);
 
   useEffect(() => {

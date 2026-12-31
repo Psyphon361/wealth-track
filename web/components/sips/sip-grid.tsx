@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden } from "@/lib/privacy";
+
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus, X } from "lucide-react";
@@ -310,6 +312,7 @@ function SipTable({
 
 /** The SIPs view on /portfolio/mf: compact summary, then the SIPs in the standard holdings grid. */
 export function SipGrid() {
+  usePrivacyHidden();
   const { sips, error, reloading, reload, retry } = useSips();
   const [today] = useState(todayISO);
 

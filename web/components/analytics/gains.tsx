@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden } from "@/lib/privacy";
+
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { Loader2Icon } from "lucide-react";
@@ -142,6 +144,7 @@ function GainsToolbar({
 }
 
 export function Gains() {
+  usePrivacyHidden();
   const [fy, setFy] = useState<number | null>(null);
   const { state, retry, switching } = useAnalyticsSection<CapitalGains>(capitalGainsPath(fy));
   const [slab, setSlab] = useState<number | null>(null);

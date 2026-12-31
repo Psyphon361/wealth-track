@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacyHidden } from "@/lib/privacy";
+
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -444,7 +446,7 @@ function FyPayouts({ bonds, fy, multi }: { bonds: BondScheduleBond[]; fy: string
               <span
                 className={`num w-16 shrink-0 text-right text-[13.5px] ${!repay && r.tds > 0 ? "text-amber-300" : "text-muted-foreground"}`}
               >
-                {repay ? "—" : r.tds > 0 ? formatINR(r.tds) : "₹0"}
+                {repay ? "—" : r.tds > 0 ? formatINR(r.tds) : formatINRWhole(0)}
               </span>
               <span className={`num w-20 shrink-0 text-right text-[13.5px] ${muted}`}>
                 {r.kind === "sale"
@@ -767,6 +769,7 @@ function BondScheduleSkeleton() {
 
 /** Estimated payout schedule: all bonds (Interest & TDS tab) or one bond (`id`, details page). */
 export function BondSchedule({ id }: { id?: number }) {
+  usePrivacyHidden();
   const single = id !== undefined;
   const path = single ? `${BOND_SCHEDULE_PATH}?id=${id}` : BOND_SCHEDULE_PATH;
   const { state, retry } = useAnalyticsSection<BondScheduleData>(path);

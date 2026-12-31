@@ -3,6 +3,7 @@ import {
   formatDate,
   formatINR,
   formatIstDateTime,
+  formatMarketINR,
   formatPct,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -74,7 +75,7 @@ export const stockConfig: GridConfig<StockItem> = {
         <span className="text-muted-foreground">—</span>
       ) : (
         <div className="leading-tight whitespace-nowrap">
-          <div className="num">{formatINR(r.price)}</div>
+          <div className="num">{formatMarketINR(r.price)}</div>
           {r.day_change_pct !== null ? (
             <div
               className={cn(
@@ -104,7 +105,7 @@ export const stockConfig: GridConfig<StockItem> = {
     kpi: (r) => ({
       label: "Price",
       value:
-        r.price === null ? "—" : <span className="num">{formatINR(r.price)}</span>,
+        r.price === null ? "—" : <span className="num">{formatMarketINR(r.price)}</span>,
       sub:
         r.price !== null && r.day_change_pct !== null ? (
           <span
