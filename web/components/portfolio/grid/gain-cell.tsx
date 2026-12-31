@@ -10,20 +10,27 @@ export function GainCell({
   gain,
   pct,
   showPct = true,
+  wrap = false,
 }: {
   gain: number;
   pct: number;
   showPct?: boolean;
+  wrap?: boolean;
 }) {
   const sign = gain > 0 ? "+" : "";
   return (
     <span
       className={cn(
-        "num inline-flex items-baseline gap-1.5 whitespace-nowrap",
+        "num inline-flex items-baseline",
+        wrap
+          ? "min-w-0 flex-wrap justify-end gap-x-1.5 gap-y-0.5"
+          : "gap-1.5 whitespace-nowrap",
         gainTone(gain),
       )}
     >
-      {formatSignedINR(gain)}
+      <span className={wrap ? "min-w-0 wrap-anywhere" : undefined}>
+        {formatSignedINR(gain)}
+      </span>
       <span className="flex items-center gap-0.5 text-[11px] opacity-80">
         {gain > 0 ? (
           <TrendingUp className="size-3" aria-hidden />

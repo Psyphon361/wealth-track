@@ -25,6 +25,7 @@ import type { HoldingRow, HoldingsResponse, SortDir } from "@/lib/types";
 import { sortAria } from "./column-header";
 import { withClosedColumns } from "./closed-columns";
 import { gridFeatures } from "./features";
+import { MobileCardsSkeleton, MobileHoldingCards } from "./mobile-cards";
 import { Pagination } from "./pagination";
 import { Toolbar } from "./toolbar";
 import type { GridConfig } from "./types";
@@ -78,7 +79,7 @@ function writeVisibility(type: string, v: ColumnVisibilityState) {
   }
 }
 
-export function TableSkeleton() {
+export function TableSkeleton({ mobileCards = false }: { mobileCards?: boolean } = {}) {
   return (
     <div className="space-y-3" aria-busy="true" aria-label="Loading…">
       <div className="flex flex-wrap gap-2">
@@ -87,7 +88,12 @@ export function TableSkeleton() {
         <Skeleton className="h-8 w-20" />
         <Skeleton className="h-8 w-20" />
       </div>
-      <div className="rounded-xl border">
+      {mobileCards ? (
+        <div className="md:hidden">
+          <MobileCardsSkeleton />
+        </div>
+      ) : null}
+      <div className={cn("rounded-xl border", mobileCards && "hidden md:block")}>
         <Skeleton className="h-9 rounded-b-none" />
         {Array.from({ length: 8 }, (_, i) => (
           <div key={i} className="border-t p-2">
@@ -225,10 +231,32 @@ export function HoldingsGrid<TRow extends HoldingRow>({
         hasFilters={hasFilters}
         onFilters={onFilters}
         onReset={onReset}
+        onSort={onSort}
+        closedTab={closedTab}
       />
 
+      <div className="relative isolate min-w-0 md:hidden" aria-busy={fetching}>
+        <TopProgress active={fetching} />
+        <div className={cn(
+          "transition-opacity",
+          fetching && !showSkeleton && "opacity-60",
+        )}>
+          <MobileHoldingCards
+            rows={rows}
+            table={table}
+            config={config}
+            closedTab={closedTab}
+            showSkeleton={showSkeleton}
+            pendingIds={pendingIds}
+            hasFilters={hasFilters}
+            noneYet={noneYet}
+            addAction={addAction}
+            onReset={onReset}
+          />
+        </div>
+      </div>
       <div
-        className="relative isolate min-w-0 overflow-hidden rounded-xl border"
+        className="relative isolate hidden min-w-0 overflow-hidden rounded-xl border md:block"
         aria-busy={fetching}
       >
         <TopProgress active={fetching} />

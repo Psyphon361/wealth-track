@@ -1,17 +1,36 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Columns3, Search, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Columns3,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import type { ReactTable } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import type { FacetValue, HoldingRow } from "@/lib/types";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import type { FacetValue, HoldingRow, SortDir } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { FacetedFilter, type FacetOption } from "./faceted-filter";
 import type { gridFeatures } from "./features";
 import { DateRangeFilter, PercentRangeFilter } from "./range-filters";
@@ -20,6 +39,18 @@ import type { FilterPatch, HoldingsFilters } from "./use-holdings-query";
 
 /** Free-text facets get a search box beyond this many options. */
 const SEARCHABLE_OVER = 6;
+
+export function countActiveFilters(
+  defs: FilterDef[],
+  params: Record<string, string[]>,
+): number {
+  const has = (key: string) => (params[key]?.length ?? 0) > 0;
+  return defs.filter((def) => {
+    if (def.kind === "facet") return has(def.key);
+    if (def.kind === "range") return has(def.minKey) || has(def.maxKey);
+    return has(def.fromKey) || has(def.toKey);
+  }).length;
+}
 
 function facetOptions(
   def: FacetFilterDef,
@@ -45,11 +76,13 @@ export function SearchInput({
   placeholder,
   label,
   onSearch,
+  className = "w-full sm:w-64",
 }: {
   value: string;
   placeholder: string;
   label: string;
   onSearch: (q: string) => void;
+  className?: string;
 }) {
   const [text, setText] = useState(value);
   // Last value we pushed to the URL; used to tell our own echo from back/forward.
@@ -73,7 +106,7 @@ export function SearchInput({
   }, [text, sent, onSearch]);
 
   return (
-    <div className="relative w-full sm:w-64">
+    <div className={cn("relative", className)}>
       <Search
         aria-hidden
         className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
@@ -98,6 +131,8 @@ export function Toolbar<TRow extends HoldingRow>({
   hasFilters,
   onFilters,
   onReset,
+  onSort,
+  closedTab,
 }: {
   config: GridConfig<TRow>;
   table: ReactTable<typeof gridFeatures, TRow>;
@@ -106,6 +141,8 @@ export function Toolbar<TRow extends HoldingRow>({
   hasFilters: boolean;
   onFilters: (patch: FilterPatch) => void;
   onReset: () => void;
+  onSort: (sort: string, dir: SortDir) => void;
+  closedTab: boolean;
 }) {
   function renderFilter(def: FilterDef) {
     if (def.kind === "facet") {
@@ -158,28 +195,72 @@ export function Toolbar<TRow extends HoldingRow>({
     );
   }
 
+  const activeFilterCount = countActiveFilters(config.filters, filters.params);
+  const sortLabels: Record<string, string> = closedTab
+    ? {
+        ...config.columnLabels,
+        closed_on: "Closed On",
+        received: "Received",
+        realised_gain: "Realised Gain",
+      }
+    : config.columnLabels;
+
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2 md:flex-wrap">
       <SearchInput
+        className="min-w-0 flex-1 md:w-64 md:flex-none"
         value={filters.q}
         placeholder={config.searchPlaceholder}
         label={`Search ${config.noun}`}
         onSearch={(q) => onFilters({ q })}
       />
-      {config.filters.map(renderFilter)}
-      {hasFilters ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-8 text-[12.5px]"
-          onClick={onReset}
-        >
-          <X aria-hidden />
-          Reset
-        </Button>
-      ) : null}
-      <div className="ml-auto">
+      <div className="hidden md:contents">
+        {config.filters.map(renderFilter)}
+        {hasFilters ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8 text-[12.5px]"
+            onClick={onReset}
+          >
+            <X aria-hidden />
+            Reset
+          </Button>
+        ) : null}
+        <div className="ml-auto">
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-[12.5px]"
+                />
+              }
+            >
+              <Columns3 aria-hidden />
+              Columns
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              {table
+                .getAllLeafColumns()
+                .filter((c) => c.getCanHide())
+                .map((c) => (
+                  <DropdownMenuCheckboxItem
+                    key={c.id}
+                    checked={c.getIsVisible()}
+                    onCheckedChange={(v) => c.toggleVisibility(v)}
+                  >
+                    {config.columnLabels[c.id] ?? c.id}
+                  </DropdownMenuCheckboxItem>
+                ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5 md:hidden">
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -187,28 +268,64 @@ export function Toolbar<TRow extends HoldingRow>({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 text-[12.5px]"
+                className="h-8"
+                aria-label="Sort holdings"
               />
             }
           >
-            <Columns3 aria-hidden />
-            Columns
+            <ArrowUpDown aria-hidden />
+            Sort
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
-            {table
-              .getAllLeafColumns()
-              .filter((c) => c.getCanHide())
-              .map((c) => (
-                <DropdownMenuCheckboxItem
+            {table.getAllLeafColumns().filter((c) => c.getCanSort()).map((c) => {
+              const active = filters.sort === c.id;
+              return (
+                <DropdownMenuItem
                   key={c.id}
-                  checked={c.getIsVisible()}
-                  onCheckedChange={(v) => c.toggleVisibility(v)}
+                  onClick={() => onSort(c.id, active && filters.dir === "asc" ? "desc" : "asc")}
                 >
-                  {config.columnLabels[c.id] ?? c.id}
-                </DropdownMenuCheckboxItem>
-              ))}
+                  {sortLabels[c.id] ?? c.id}
+                  {active ? (
+                    filters.dir === "asc" ? (
+                      <ArrowUp className="ml-auto" aria-label="Ascending" />
+                    ) : (
+                      <ArrowDown className="ml-auto" aria-label="Descending" />
+                    )
+                  ) : null}
+                </DropdownMenuItem>
+              );
+            })}
           </DropdownMenuContent>
         </DropdownMenu>
+        {config.filters.length > 0 ? (
+          <Sheet>
+            <SheetTrigger
+              render={<Button type="button" variant="outline" size="sm" className="h-8" />}
+            >
+              <SlidersHorizontal aria-hidden />
+              Filters
+              {activeFilterCount > 0 ? (
+                <span className="rounded-full bg-muted px-1.5 text-xs">{activeFilterCount}</span>
+              ) : null}
+            </SheetTrigger>
+            <SheetContent side="bottom" className="max-h-[80dvh] rounded-t-2xl">
+              <SheetHeader>
+                <SheetTitle>Filters</SheetTitle>
+              </SheetHeader>
+              <div className="flex min-w-0 flex-wrap items-start gap-2 overflow-y-auto px-4 [&>button]:h-auto [&>button]:min-h-8 [&>button]:max-w-full [&>button]:flex-wrap [&>button]:py-1 [&>button]:whitespace-normal [&>button]:wrap-anywhere [&_[data-slot=badge]]:h-auto [&_[data-slot=badge]]:max-w-full [&_[data-slot=badge]]:whitespace-normal [&_[data-slot=badge]]:wrap-anywhere">
+                {config.filters.map(renderFilter)}
+              </div>
+              <SheetFooter className="flex-row justify-end">
+                {hasFilters ? (
+                  <Button type="button" variant="outline" onClick={onReset}>
+                    Reset
+                  </Button>
+                ) : null}
+                <SheetClose render={<Button type="button" />}>Done</SheetClose>
+              </SheetFooter>
+            </SheetContent>
+          </Sheet>
+        ) : null}
       </div>
     </div>
   );

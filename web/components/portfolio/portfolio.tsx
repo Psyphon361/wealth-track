@@ -106,7 +106,7 @@ function SummaryStrip({
   tabs?: ReactNode;
 }) {
   return (
-    <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[13.5px]">
+    <dl className="hidden flex-wrap items-baseline gap-x-5 gap-y-1 text-[13.5px] md:flex">
       {tabs ?? (
         <div className="num font-medium">
           {summary.count} active
@@ -121,6 +121,44 @@ function SummaryStrip({
       {showTotals ? (
         loadingTotals ? <TotalsSkeleton /> : <Totals summary={summary} />
       ) : null}
+    </dl>
+  );
+}
+
+function MobileTotals({
+  summary,
+  loading,
+}: {
+  summary: HoldingsSummary;
+  loading: boolean;
+}) {
+  return (
+    <dl className="rounded-xl border bg-card/40 px-3 py-2.5 text-[13.5px] md:hidden">
+      <div className="grid grid-cols-2 gap-3">
+        {([
+          ["Invested", summary.invested],
+          ["Current", summary.current_value],
+        ] as const).map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className={LABEL}>{label}</dt>
+            <dd className="num truncate font-medium">
+              {loading ? (
+                <Skeleton className="h-4 w-20 max-w-full" aria-label="Loading…" />
+              ) : formatINR(value)}
+            </dd>
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-border/50 pt-2">
+        <dt className={LABEL}>Gain</dt>
+        <dd className="min-w-0 text-right">
+          {loading ? (
+            <Skeleton className="h-4 w-20" aria-label="Loading…" />
+          ) : (
+            <GainCell gain={summary.gain} pct={summary.gain_pct} wrap />
+          )}
+        </dd>
+      </div>
     </dl>
   );
 }
@@ -209,7 +247,7 @@ function TypedPortfolio<TRow extends HoldingRow>({
   }
 
   if (q.status === "loading") {
-    return <TableSkeleton />;
+    return <TableSkeleton mobileCards />;
   }
 
   if (q.status === "error" || !q.data) {
@@ -247,7 +285,7 @@ function TypedPortfolio<TRow extends HoldingRow>({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2 md:flex-wrap md:gap-3">
         {config.statusTabs ? (
           <SummaryStrip
             summary={data.summary}
@@ -264,14 +302,29 @@ function TypedPortfolio<TRow extends HoldingRow>({
         ) : (
           <SummaryStrip summary={data.summary} />
         )}
+        <div className="min-w-0 md:hidden">
+          {config.statusTabs ? (
+            <StatusTabs
+              summary={data.summary}
+              closed={filters.closed}
+              onChange={q.setClosed}
+            />
+          ) : (
+            <span className="num text-[13.5px] font-medium">{data.summary.count} active</span>
+          )}
+        </div>
         <Link
           href={`/add/${config.type}`}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0")}
         >
           <Plus aria-hidden />
-          {addLabel}
+          <span className="md:hidden">Add</span>
+          <span className="hidden md:inline">{addLabel}</span>
         </Link>
       </div>
+      {!filters.closed ? (
+        <MobileTotals summary={data.summary} loading={q.switching} />
+      ) : null}
 
       {config.type === "stock" ? (
         <p className="text-xs text-muted-foreground">

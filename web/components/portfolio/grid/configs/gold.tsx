@@ -41,6 +41,8 @@ export const goldConfig: GridConfig<GoldItem> = {
   sortKeys: [
     "name",
     "metal",
+    "form",
+    "purity",
     "purchase_date",
     "weight_grams",
     "invested",
