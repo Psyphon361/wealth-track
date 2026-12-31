@@ -1,4 +1,5 @@
 import { formatINRWhole } from "./format";
+import { isPrivacyHidden, MASKED_INR } from "./privacy";
 import type {
   BenchmarkPair,
   ReturnGroup,
@@ -47,6 +48,7 @@ export function signedPct1(n: number): string {
 
 /** "+₹57,000" / "−₹57,000". */
 export function signedWhole(n: number): string {
+  if (isPrivacyHidden()) return MASKED_INR;
   return `${signOf(n)}${formatINRWhole(Math.abs(n))}`;
 }
 

@@ -1,5 +1,6 @@
 import type { ReinvestPrefill } from "./reinvest";
 import type { AssetType, PaidFrom } from "./types";
+import { isPrivacyHidden, MASKED_INR } from "./privacy";
 
 // Messages shared verbatim with the API (re-exported by components/forms/schema.ts).
 export const PAID_FROM_BALANCE_ERROR = "More than this account's balance";
@@ -161,6 +162,7 @@ export function paidFromAmount(
 
 /** Whole rupees when there are no paise, else two decimals; Indian grouping. */
 export function inr(n: number): string {
+  if (isPrivacyHidden()) return MASKED_INR;
   const whole = Math.abs(n - Math.round(n)) < 0.005;
   return `₹${new Intl.NumberFormat("en-IN", {
     minimumFractionDigits: whole ? 0 : 2,

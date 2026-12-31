@@ -1,4 +1,5 @@
 import { formatINRWhole } from "./format";
+import { isPrivacyHidden, MASKED_INR } from "./privacy";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -18,6 +19,7 @@ export function signOf(n: number): "+" | "-" | "" {
 
 /** Signed whole-rupee text: "+₹2,60,970". Amounts that round to zero carry no sign. */
 export function signedWhole(n: number): string {
+  if (isPrivacyHidden()) return MASKED_INR;
   const r = Math.round(n);
   return `${signOf(r)}${formatINRWhole(Math.abs(r))}`;
 }

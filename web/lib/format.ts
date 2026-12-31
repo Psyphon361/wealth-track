@@ -1,3 +1,5 @@
+import { isPrivacyHidden, MASKED_FIGURE, MASKED_INR, MASKED_INR_COMPACT } from "./privacy";
+
 const inr = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
@@ -6,6 +8,11 @@ const inr = new Intl.NumberFormat("en-IN", {
 });
 
 export function formatINR(n: number): string {
+  return isPrivacyHidden() ? MASKED_INR : inr.format(n);
+}
+
+/** Public market prices remain visible in privacy mode. */
+export function formatMarketINR(n: number): string {
   return inr.format(n);
 }
 
@@ -18,7 +25,26 @@ const inrWhole = new Intl.NumberFormat("en-IN", {
 
 /** Whole rupees with Indian grouping, no paise: ₹2,60,970. */
 export function formatINRWhole(n: number): string {
-  return inrWhole.format(n);
+  return isPrivacyHidden() ? MASKED_INR : inrWhole.format(n);
+}
+
+export function formatSignedINR(n: number): string {
+  if (isPrivacyHidden()) return MASKED_INR;
+  return `${n > 0 ? "+" : ""}${inr.format(n === 0 ? 0 : n)}`;
+}
+
+export function formatSignedINRWhole(n: number): string {
+  if (isPrivacyHidden()) return MASKED_INR;
+  return `${n > 0 ? "+" : ""}${inrWhole.format(n === 0 ? 0 : n)}`;
+}
+
+const nav = new Intl.NumberFormat("en-IN", {
+  minimumFractionDigits: 4,
+  maximumFractionDigits: 4,
+});
+
+export function formatPersonalNav(n: number): string {
+  return isPrivacyHidden() ? MASKED_FIGURE : nav.format(n);
 }
 
 export function formatPct(n: number): string {
@@ -55,6 +81,7 @@ function trim1(n: number): string {
 
 /** Compact Indian units for axes: ₹950, ₹12K, ₹12.4L, ₹1.2Cr. */
 export function formatINRCompact(n: number): string {
+  if (isPrivacyHidden()) return MASKED_INR_COMPACT;
   const sign = n < 0 ? "-" : "";
   const a = Math.abs(n);
   if (a >= 1e7) return `${sign}₹${trim1(a / 1e7)}Cr`;
