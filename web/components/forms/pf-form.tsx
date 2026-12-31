@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -11,6 +11,7 @@ import {
   type PfKind,
 } from "@/lib/types";
 import { FormShell } from "./form-shell";
+import { Switch } from "@/components/ui/switch";
 import {
   DateField,
   NotesField,
@@ -44,10 +45,20 @@ const schema = z
     balance_date: startDateString,
     interest_rate: rateNumber(15, FD_RATE_ERROR),
     contributed: optionalMoney,
+    recurring: z.boolean(),
+    monthly_contribution: z.string(),
     opened_on: z.string(),
     notes: notesText,
   })
   .superRefine((v, ctx) => {
+    if ((v.kind === "epf" || v.kind === "vpf") && v.recurring) {
+      const r = moneyNumber.safeParse(v.monthly_contribution);
+      if (!r.success) {
+        for (const i of r.error.issues) {
+          ctx.addIssue({ code: "custom", path: ["monthly_contribution"], message: i.message });
+        }
+      }
+    }
     if (v.kind !== "ppf") return;
     if (v.opened_on === "") {
       ctx.addIssue({
@@ -86,6 +97,8 @@ function toDefaults(r?: Pf): FormIn {
     balance_date: r?.balance_date ?? todayISO(),
     interest_rate: r ? String(r.interest_rate) : "",
     contributed: r?.contributed == null ? "" : String(r.contributed),
+    recurring: r?.monthly_contribution != null,
+    monthly_contribution: r?.monthly_contribution == null ? "" : String(r.monthly_contribution),
     opened_on: r?.opened_on ?? "",
     notes: r?.notes ?? "",
   };
@@ -107,12 +120,15 @@ export function PfForm({
     control,
     handleSubmit,
     setValue,
+    clearErrors,
     formState: { dirtyFields },
   } = useForm<FormIn, unknown, FormOut>({
     resolver: zodResolver(schema),
     defaultValues: toDefaults(record),
   });
   const kind = useWatch({ control, name: "kind" });
+  const recurring = useWatch({ control, name: "recurring" });
+  const recurringLabelId = useId();
   const rateEdited = !!dirtyFields.interest_rate;
   const pf = usePaidFrom({ type: "pf", record, control, setValue, reinvest });
   const { saving, save, duplicate } = useAssetSave("pf", record, onSaved, pf.applyIssues);
@@ -125,6 +141,13 @@ export function PfForm({
     }
   }, [kind, record, rateEdited, setValue]);
 
+  useEffect(() => {
+    if (kind !== "ppf") return;
+    setValue("recurring", false);
+    setValue("monthly_contribution", "");
+    clearErrors("monthly_contribution");
+  }, [kind, setValue, clearErrors]);
+
   const onSubmit = handleSubmit((values) => {
     if (pf.error) return;
     const payload: PfInput = {
@@ -134,6 +157,9 @@ export function PfForm({
       balance_date: values.balance_date,
       interest_rate: values.interest_rate,
       contributed: values.contributed,
+      monthly_contribution: (values.kind === "epf" || values.kind === "vpf") && values.recurring
+        ? Number(values.monthly_contribution)
+        : null,
       opened_on: values.kind === "ppf" ? values.opened_on : null,
       notes: values.notes,
     };
@@ -198,6 +224,42 @@ export function PfForm({
         decimals={2}
         hint="Excluding interest. EPF: employee + employer share (not EPS)"
       />
+      {kind === "epf" || kind === "vpf" ? (
+        <>
+          <div className="sm:col-span-2 flex items-center justify-between gap-3 rounded-lg border border-border bg-card/50 px-3 py-2.5">
+            <div>
+              <p id={recurringLabelId} className="font-medium">Recurring monthly contribution</p>
+              <p className="text-xs text-muted-foreground">Auto-adds on the 1st of each month (employee + employer share)</p>
+              {record?.monthly_contribution != null ? (
+                <p className="text-xs text-muted-foreground">Changing or turning this off recalculates deposits since the balance date.</p>
+              ) : null}
+            </div>
+            <Switch
+              aria-labelledby={recurringLabelId}
+              checked={recurring}
+              onCheckedChange={(checked) => {
+                setValue("recurring", checked, { shouldDirty: true });
+                if (!checked) {
+                  setValue("monthly_contribution", "", { shouldDirty: true });
+                  clearErrors("monthly_contribution");
+                }
+              }}
+            />
+          </div>
+          {recurring ? (
+            <TextField
+              control={control}
+              name="monthly_contribution"
+              label="Monthly contribution"
+              adornment="₹"
+              inputMode="decimal"
+              decimals={2}
+              placeholder="e.g. 25,000"
+              required
+            />
+          ) : null}
+        </>
+      ) : null}
       {kind === "ppf" ? (
         <DateField
           control={control}

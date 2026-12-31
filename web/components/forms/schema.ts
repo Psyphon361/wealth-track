@@ -53,6 +53,8 @@ export const GOLD_WEIGHT_DECIMALS_ERROR =
 export const CASH_KIND_ERROR = "Choose an account type";
 export const PF_KIND_ERROR = CASH_KIND_ERROR;
 export const PF_OPENED_ON_ERROR = "Enter the opening date";
+export const PF_BACKDATE_RECURRING_ERROR = "Use Edit to set an earlier balance date when recurring contributions are on";
+export const PF_CONTRIBUTED_MAX_ERROR = "Total deposited would exceed ₹100 crore; use Edit to update it";
 export const NPS_SCHEME_ERROR = "Choose a scheme";
 export {
   PAID_FROM_ACCOUNT_ERROR,

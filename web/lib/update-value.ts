@@ -1,6 +1,10 @@
 import { canEdit, type EditGuardRow } from "./edit-guards";
 import { formatDate, formatINR } from "./format";
 import type { AssetType } from "./types";
+import {
+  PF_BACKDATE_RECURRING_ERROR,
+  PF_CONTRIBUTED_MAX_ERROR,
+} from "../components/forms/schema";
 
 /** Types with a quick-refresh action (POST /api/assets/{type}/{id}/update-value). */
 export type UpdateValueType = "cash" | "pf" | "other" | "nps";
@@ -35,7 +39,46 @@ export interface UpdateValueRow {
   current_value?: number;
   value_date?: string;
   units?: number;
-  contributed?: number;
+  kind?: string | null;
+  contributed?: number | null;
+  monthly_contribution?: number | null;
+}
+
+/** Count first-of-month dates strictly after oldDate and through newDate. */
+export function countPfContributionDates(oldDate: string, newDate: string): number {
+  const [oldYear, oldMonth] = oldDate.split("-").map(Number);
+  const [newYear, newMonth] = newDate.split("-").map(Number);
+  return Math.max(0, (newYear - oldYear) * 12 + newMonth - oldMonth);
+}
+
+/** Reminder that a quick balance update preserves the recurring schedule. */
+export function pfRecurringNote(row: UpdateValueRow): string | null {
+  if ((row.kind !== "epf" && row.kind !== "vpf") || row.monthly_contribution == null) {
+    return null;
+  }
+  const base = `Recurring ${formatINR(row.monthly_contribution)}/mo continues from the new balance date`;
+  return row.contributed != null ? `${base}; total deposited updates automatically.` : `${base}.`;
+}
+
+/** Match the API roll-forward guards using integer paise at the money cap. */
+export function validatePfUpdateDate(row: UpdateValueRow, newDate: string): string | null {
+  if (
+    (row.kind !== "epf" && row.kind !== "vpf") ||
+    row.contributed == null ||
+    row.monthly_contribution == null ||
+    !row.balance_date
+  ) {
+    return null;
+  }
+  if (newDate < row.balance_date && countPfContributionDates(newDate, row.balance_date) > 0) {
+    return PF_BACKDATE_RECURRING_ERROR;
+  }
+  if (newDate > row.balance_date) {
+    const months = countPfContributionDates(row.balance_date, newDate);
+    const projected = Math.round(row.contributed * 100) + months * Math.round(row.monthly_contribution * 100);
+    if (projected > 100_000_000_000) return PF_CONTRIBUTED_MAX_ERROR;
+  }
+  return null;
 }
 
 export interface AmountDefaults {

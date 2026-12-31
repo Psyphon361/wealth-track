@@ -9,6 +9,7 @@ import { FormBusyContext } from "@/components/forms/form-disabled";
 import { FormShell } from "@/components/forms/form-shell";
 import {
   cashUpdateSchema,
+  isValidISODate,
   moneyUpdateSchema,
   npsUpdateSchema,
   todayISO,
@@ -33,7 +34,9 @@ import {
   isUpdateValueType,
   npsBody,
   npsDefaults,
+  pfRecurringNote,
   updateValueLabel,
+  validatePfUpdateDate,
   type UpdateValueRow,
 } from "@/lib/update-value";
 
@@ -139,12 +142,18 @@ function AmountUpdateForm({
   onSaved?: () => void;
 }) {
   const today = todayISO();
+  const schema = type === "pf" ? moneyUpdateSchema.superRefine((values, ctx) => {
+    if (!isValidISODate(values.date)) return;
+    const message = validatePfUpdateDate(row, values.date);
+    if (message) ctx.addIssue({ code: "custom", path: ["date"], message });
+  }) : type === "cash" ? cashUpdateSchema : moneyUpdateSchema;
   const { control, handleSubmit } = useForm<AmountIn, unknown, AmountOut>({
-    resolver: zodResolver(type === "cash" ? cashUpdateSchema : moneyUpdateSchema),
+    resolver: zodResolver(schema),
     defaultValues: amountDefaults(type, row, today),
   });
   const { saving, save } = useUpdateValue(type, id, onClose, onSaved);
   const onSubmit = handleSubmit((v) => save(amountBody(type, v.amount, v.date)));
+  const recurringNote = type === "pf" ? pfRecurringNote(row) : null;
   return (
     <FormShell
       onSubmit={onSubmit}
@@ -164,6 +173,9 @@ function AmountUpdateForm({
         required
       />
       <DateField control={control} name="date" label="As Of" maxDate={today} required />
+      {recurringNote ? (
+        <p className="text-xs text-muted-foreground sm:col-span-2">{recurringNote}</p>
+      ) : null}
     </FormShell>
   );
 }

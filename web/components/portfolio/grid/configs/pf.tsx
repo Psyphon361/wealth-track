@@ -45,9 +45,14 @@ export const pfConfig: GridConfig<PfItem> = {
     ),
     kit.text("kind", (r) => PF_KIND_LABELS[r.kind]),
     kit.display("balance", (r) => (
-      <span className="inline-flex items-center gap-2 whitespace-nowrap">
-        <span className="num">{formatINR(r.balance)}</span>
-        {r.stale ? <StalePill /> : null}
+      <span className="inline-flex flex-col whitespace-nowrap">
+        <span className="inline-flex items-center gap-2">
+          <span className="num">{formatINR(r.balance)}</span>
+          {r.stale ? <StalePill /> : null}
+        </span>
+        {r.monthly_contribution != null ? (
+          <span className="text-xs text-muted-foreground num">+{formatINR(r.monthly_contribution)}/mo</span>
+        ) : null}
       </span>
     )),
     kit.display("accrued_interest", (r) => (
@@ -122,6 +127,16 @@ export const pfConfig: GridConfig<PfItem> = {
       {
         label: "Balance as of",
         value: formatDate(r.balance_date),
+        figure: true,
+      },
+      {
+        label: "Monthly contribution",
+        value: r.monthly_contribution == null ? null : `${formatINR(r.monthly_contribution)} / mo · 1st of month`,
+        figure: true,
+      },
+      {
+        label: "Auto-added since balance date",
+        value: r.monthly_contribution == null ? null : `${formatINR(r.added_contributions)} (${r.added_months} ${r.added_months === 1 ? "month" : "months"})`,
         figure: true,
       },
       {

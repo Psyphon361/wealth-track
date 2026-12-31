@@ -5,16 +5,21 @@ import {
   npsUpdateSchema,
   CASH_BALANCE_NEGATIVE_ERROR,
   MAX_MONEY_ERROR,
+  PF_BACKDATE_RECURRING_ERROR,
+  PF_CONTRIBUTED_MAX_ERROR,
 } from "../components/forms/schema";
 import {
   amountBody,
   amountDefaults,
   amountLabel,
   canUpdateValue,
+  countPfContributionDates,
   currentFigureText,
   npsBody,
   npsDefaults,
+  pfRecurringNote,
   updateValueLabel,
+  validatePfUpdateDate,
 } from "./update-value";
 
 const open = { status: "active" as const, settled: false, closed_on: null, exit: null };
@@ -70,6 +75,62 @@ describe("update value helpers", () => {
       "as of",
     );
     expect(currentFigureText("nps", { units: 2, contributed: 1000 })).toContain("2.0000 units");
+  });
+});
+
+describe("PF recurring balance updates", () => {
+  const row = { kind: "epf", balance_date: "2026-06-15", contributed: 100_000, monthly_contribution: 25_000 };
+
+  it.each([
+    ["2026-06-15", "2026-06-30", 0],
+    ["2026-06-15", "2026-07-01", 1],
+    ["2026-07-01", "2026-07-01", 0],
+    ["2026-07-01", "2026-08-01", 1],
+    ["2025-11-10", "2026-02-01", 3],
+    ["2024-02-29", "2024-03-01", 1],
+    ["2026-08-01", "2026-07-01", 0],
+  ])("counts contributions from %s through %s", (oldDate, newDate, expected) => {
+    expect(countPfContributionDates(oldDate, newDate)).toBe(expected);
+  });
+
+  it("accepts same-month and same-day date updates", () => {
+    expect(validatePfUpdateDate(row, "2026-06-01")).toBeNull();
+    expect(validatePfUpdateDate(row, "2026-06-15")).toBeNull();
+    expect(validatePfUpdateDate(row, "2026-06-30")).toBeNull();
+  });
+
+  it("refuses backdating across a contribution date, including an anchor on the 1st", () => {
+    expect(validatePfUpdateDate(row, "2026-05-31")).toBe(PF_BACKDATE_RECURRING_ERROR);
+    expect(validatePfUpdateDate({ ...row, kind: "vpf", balance_date: "2026-07-01" }, "2026-06-30")).toBe(PF_BACKDATE_RECURRING_ERROR);
+  });
+
+  it("permits exactly ₹100 crore and refuses one paisa more", () => {
+    const nearCap = { ...row, contributed: 999_974_999.99, monthly_contribution: 25_000.01 };
+    expect(validatePfUpdateDate(nearCap, "2026-07-01")).toBeNull();
+    expect(validatePfUpdateDate({ ...nearCap, contributed: 999_975_000 }, "2026-07-01")).toBe(PF_CONTRIBUTED_MAX_ERROR);
+    expect(validatePfUpdateDate(nearCap, "2026-08-01")).toBe(PF_CONTRIBUTED_MAX_ERROR);
+    expect(validatePfUpdateDate({ ...nearCap, contributed: 1_000_000_000 }, "2026-06-30")).toBeNull();
+  });
+
+  it("only validates recurring EPF and VPF with contributed and an existing balance date", () => {
+    for (const inapplicable of [
+      { ...row, kind: "ppf" },
+      { ...row, contributed: null },
+      { ...row, monthly_contribution: null },
+      { ...row, balance_date: undefined },
+      { ...row, kind: undefined },
+    ]) {
+      expect(validatePfUpdateDate(inapplicable, "2026-05-31")).toBeNull();
+      expect(validatePfUpdateDate(inapplicable, "2026-07-01")).toBeNull();
+    }
+  });
+
+  it("describes the continuing schedule and roll-forward when applicable", () => {
+    expect(pfRecurringNote({ ...row, monthly_contribution: 125_000 })).toBe("Recurring ₹1,25,000.00/mo continues from the new balance date; total deposited updates automatically.");
+    expect(pfRecurringNote({ ...row, kind: "vpf", contributed: null })).toBe("Recurring ₹25,000.00/mo continues from the new balance date.");
+    expect(pfRecurringNote({ ...row, kind: "ppf" })).toBeNull();
+    expect(pfRecurringNote({ ...row, monthly_contribution: null })).toBeNull();
+    expect(pfRecurringNote({ kind: "epf" })).toBeNull();
   });
 });
 

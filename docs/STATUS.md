@@ -1,6 +1,8 @@
-# STATUS — handoff notes (last updated 2026-11-08)
+# STATUS — handoff notes (last updated 2026-12-31)
 
-## Done (all committed on `main`)
+## Done (committed on `main` unless noted)
+
+- 2026-12-31: EPF/VPF recurring monthly contributions and PF annual compounding built locally (uncommitted): migration `0035`, daily FY interest estimate with 31 March credit for EPF/VPF/PPF, recurring deposits on the 1st, Update Balance reconciliation and guards, web toggle, grid/details and tax-free interest estimate. SPEC §1–§5, §9. Neon migration pending approval.
 
 - v1 plan tasks 0–8: monorepo, FastAPI + Neon, 5 asset types CRUD, valuation, `/portfolio`, `/dashboard`, Next.js forms, Portfolio tab, Dashboard.
 - Root `npm run dev` (api + web with hot reload).

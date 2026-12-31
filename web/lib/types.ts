@@ -377,6 +377,7 @@ export interface PfInput {
   balance_date: string;
   interest_rate: number;
   contributed: number | null;
+  monthly_contribution?: number | null;
   opened_on: string | null;
   notes: string | null;
 }
@@ -660,6 +661,8 @@ export type PfItem = Pf &
   Omit<ComputedFields, "maturity_date"> & {
     stale?: boolean;
     accrued_interest: number;
+    added_contributions: number;
+    added_months: number;
     maturity_date: string | null;
     extended_until: string | null;
     xirr?: number | null;
