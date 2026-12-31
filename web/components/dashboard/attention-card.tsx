@@ -25,7 +25,6 @@ import {
   lastUpdatedText,
   maturingAmountText,
   maturingLine,
-  maturingStripText,
   maturingSumText,
   rateText,
   sipHref,
@@ -73,12 +72,84 @@ function AttentionStrip({
   const sheetOpenRef = useRef(false);
   const fetchGenRef = useRef(0);
   const hasAction = actionCount(attention) > 0;
-  const UrgencyIcon = hasAction ? TriangleAlert : Calendar;
-  const segments = [
-    maturingStripText(attention.maturing, attention.counts.maturing),
-    staleStripText(attention.counts.stale),
-    sipsStripText(attention.sips, attention.counts.sips),
-  ].filter((segment) => segment !== null);
+  const maturingSum = maturingSumText(attention.maturing, attention.counts.maturing);
+  const sipSum = sipsSumText(attention.sips, attention.counts.sips);
+  const segments: Array<{ key: string; node: React.ReactNode }> = [];
+
+  if (attention.counts.maturing > 0) {
+    const single = attention.counts.maturing === 1 ? attention.maturing[0] : undefined;
+    const label = single
+      ? single.days_left <= 0
+        ? "1 maturing today"
+        : `1 maturing in ${single.days_left}d`
+      : `${attention.counts.maturing} maturing`;
+    segments.push({
+      key: "maturing",
+      node: (
+        <button
+          type="button"
+          onClick={() => handleSheetOpenChange(true)}
+          className="inline-flex min-w-0 items-center gap-1.5 rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <TriangleAlert className="size-4 shrink-0 text-amber-500 dark:text-amber-400" aria-hidden="true" />
+          <span className="font-medium text-amber-600 dark:text-amber-300">{label}</span>
+          {maturingSum ? (
+            <>
+              <span className="font-normal text-muted-foreground" aria-hidden="true">·</span>
+              <span className="num font-medium text-foreground">{maturingSum}</span>
+            </>
+          ) : null}
+        </button>
+      ),
+    });
+  }
+
+  if (attention.counts.stale > 0) {
+    const label = staleStripText(attention.counts.stale);
+    if (label) {
+      segments.push({
+        key: "stale",
+        node: (
+          <button
+            type="button"
+            onClick={() => handleSheetOpenChange(true)}
+            className="inline-flex min-w-0 items-center gap-1.5 rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <TriangleAlert className="size-4 shrink-0 text-amber-500 dark:text-amber-400" aria-hidden="true" />
+            <span className="font-medium text-amber-600 dark:text-amber-300">{label}</span>
+          </button>
+        ),
+      });
+    }
+  }
+
+  if (attention.counts.sips > 0) {
+    const label = sipsStripText(attention.sips, attention.counts.sips);
+    if (label) {
+      segments.push({
+        key: "sips",
+        node: (
+          <button
+            type="button"
+            onClick={() => handleSheetOpenChange(true)}
+            className="inline-flex min-w-0 items-center gap-1.5 rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Calendar className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span>
+              {label}
+              {sipSum ? (
+                <>
+                  {" ("}
+                  <span className="num font-medium text-foreground">{sipSum}</span>
+                  {")"}
+                </>
+              ) : null}
+            </span>
+          </button>
+        ),
+      });
+    }
+  }
 
   function handleSheetOpenChange(open: boolean) {
     sheetOpenRef.current = open;
@@ -106,30 +177,16 @@ function AttentionStrip({
 
   return (
     <Sheet open={sheetOpen} onOpenChange={handleSheetOpenChange}>
-      <div
-        className={cn(
-          "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3.5 py-2.5 text-xs",
-          hasAction ? "border-amber-500/35 bg-amber-500/[0.06]" : "border-border bg-card",
-        )}
-      >
-        <span
-          className={cn(
-            "flex size-6 shrink-0 items-center justify-center rounded-full",
-            hasAction ? "bg-amber-500/15 text-amber-600 dark:text-amber-300" : "bg-muted text-muted-foreground",
-          )}
-          aria-hidden="true"
-        >
-          <UrgencyIcon className="size-3.5" />
-        </span>
-        <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-2 gap-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3.5 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 min-w-0">
           {segments.map((segment, index) => (
-            <span key={segment} className="min-w-0">
-              {index > 0 ? <span className="mr-2 text-border" aria-hidden="true">·</span> : null}
-              <span className="num">{segment}</span>
+            <span key={segment.key} className="inline-flex min-w-0 items-center gap-x-3.5">
+              {index > 0 ? <span aria-hidden="true" className="hidden sm:inline text-border">|</span> : null}
+              {segment.node}
             </span>
           ))}
         </div>
-        <SheetTrigger className="ml-auto flex shrink-0 items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <SheetTrigger className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-sm text-xs font-medium text-primary hover:underline whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           View upcoming <ArrowRight className="size-3.5" aria-hidden="true" />
         </SheetTrigger>
       </div>
