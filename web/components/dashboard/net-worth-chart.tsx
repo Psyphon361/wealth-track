@@ -23,14 +23,14 @@ import { Loader2, Maximize2, X } from "lucide-react";
 import { toApiMessage } from "@/lib/api";
 import { formatDateShortMonth as formatDate } from "@/lib/chart-ticks";
 import { pickTicks, tickLabel } from "@/lib/chart-ticks";
-import { formatINR, formatINRCompact, formatSignedINR } from "@/lib/format";
+import { formatINR, formatSignedINR } from "@/lib/format";
 import {
   getCachedNetWorth,
   loadNetWorth,
   prefetchNetWorth,
   subscribeNetWorth,
 } from "@/lib/networth-cache";
-import { chartDomain, rangeGrowth } from "@/lib/networth-range";
+import { formatYAxisTick, niceYAxis, rangeGrowth } from "@/lib/networth-range";
 import { cn } from "@/lib/utils";
 import { gainTone } from "@/components/portfolio/grid/gain-cell";
 import type {
@@ -48,7 +48,7 @@ const RANGES: { value: NetWorthRange; label: string }[] = [
 ];
 
 const config = {
-  current: { label: "Current", color: "var(--chart-1)" },
+  current: { label: "Current", color: "var(--gain)" },
   invested: { label: "Invested", color: "var(--muted-foreground)" },
 } satisfies ChartConfig;
 
@@ -290,6 +290,7 @@ function ChartBody({
     );
   }
   if (!shown) return null;
+  const yAxis = niceYAxis(shown.points);
   return (
     <div
       className={cn(
@@ -311,21 +312,21 @@ function ChartBody({
             tickLine={false}
             axisLine={false}
             tickMargin={8}
-            minTickGap={48}
+            minTickGap={44}
             ticks={pickTicks(
               shown.points.map((p) => p.date),
               shown.range,
             )}
-            interval={shown.range === "1m" ? "preserveEnd" : 0}
+            interval="preserveStartEnd"
             tickFormatter={(v: string) => tickLabel(v, shown.range)}
           />
           <YAxis
             width={56}
             tickLine={false}
             axisLine={false}
-            tickCount={4}
-            domain={chartDomain(shown.points)}
-            tickFormatter={(v: number) => formatINRCompact(v)}
+            domain={yAxis.domain}
+            ticks={yAxis.ticks}
+            tickFormatter={(v: number) => formatYAxisTick(v, yAxis.ticks)}
           />
           <ChartTooltip
             cursor={false}
@@ -382,6 +383,24 @@ function ChartBody({
           />
         </AreaChart>
       </ChartContainer>
+      <div className="flex items-center justify-center gap-4 pt-2 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="w-4 border-t-2"
+            style={{ borderColor: config.current.color }}
+          />
+          Current
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="w-4 border-t border-dashed"
+            style={{ borderColor: config.invested.color }}
+          />
+          Invested
+        </span>
+      </div>
     </div>
   );
 }
