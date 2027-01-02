@@ -6,10 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  { href: "/analytics", label: "Overview" },
-  { href: "/analytics/performance", label: "Performance" },
-  { href: "/analytics/interest", label: "Interest & TDS" },
-  { href: "/analytics/gains", label: "Capital Gains" },
+  { href: "/analytics", label: "Overview", shortLabel: "Overview" },
+  { href: "/analytics/performance", label: "Performance", shortLabel: "Returns" },
+  { href: "/analytics/interest", label: "Interest & TDS", shortLabel: "Interest" },
+  { href: "/analytics/gains", label: "Capital Gains", shortLabel: "Gains" },
 ];
 
 /** Pill bar linking the analytics sub-pages. */
@@ -85,7 +85,8 @@ export function AnalyticsTabs() {
                     : "border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground",
                 )}
               >
-                {tab.label}
+                <span className="sm:hidden">{tab.shortLabel}</span>
+                <span className="hidden sm:inline">{tab.label}</span>
               </Link>
             </li>
           );

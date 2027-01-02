@@ -38,7 +38,7 @@ export function TaxToolbar({
       {fyItems.length > 0 && (
         <div className="flex w-full flex-col gap-1 sm:w-48">
           <span id={fyLabelId} className={TOOLBAR_LABEL_CLS}>
-            Financial year
+            Financial Year
           </span>
           <Select
             items={fyItems}
@@ -63,7 +63,7 @@ export function TaxToolbar({
               {fyItems.map((i) => (
                 <SelectItem key={i.value} value={i.value}>
                   {i.label}
-                  {i.current && <span className="text-muted-foreground"> current</span>}
+                  {i.current && <span className="text-muted-foreground"> Current</span>}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -73,7 +73,7 @@ export function TaxToolbar({
       <div className="flex w-full flex-col gap-1 sm:w-56">
         <div className="flex items-center gap-1.5">
           <span id={slabLabelId} className={TOOLBAR_LABEL_CLS}>
-            Your income tax slab
+            Your Income Tax Slab
           </span>
           <CardInfo>Used only to estimate tax on this interest. Stays in this browser.</CardInfo>
         </div>

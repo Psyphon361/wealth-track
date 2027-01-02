@@ -37,6 +37,13 @@ const KINDS = [
   { value: "interest", label: "Interest Only" },
 ];
 
+const SHORT_TYPE_LABELS: Record<string, string> = {
+  all: "All Types",
+  fd: "FD",
+  rd: "RD",
+  bond: "Bonds",
+};
+
 function Dot({ color }: { color: string }) {
   return (
     <span
@@ -115,6 +122,8 @@ function InflowsBody({
     { value: "all", label: "All Types" },
     ...data.types.map((t) => ({ value: t, label: inflowTypeLabel(t) })),
   ];
+  const selectedTypeLabel = typeItems.find((item) => item.value === effectiveType)?.label ?? effectiveType;
+  const selectedTypeShortLabel = SHORT_TYPE_LABELS[effectiveType] ?? selectedTypeLabel;
 
   return (
     <Card size="sm" className="relative min-w-0 gap-4 px-4" aria-busy={switching}>
@@ -130,17 +139,22 @@ function InflowsBody({
             Stocks, mutual funds and other holdings have no scheduled payouts.
           </CardInfo>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           <Select
             items={typeItems}
             value={effectiveType}
             disabled={switching}
             onValueChange={(v) => setType(v ?? "all")}
           >
-            <SelectTrigger size="sm" className="w-[9.5rem] text-xs" aria-label="Asset type">
-              <SelectValue />
+            <SelectTrigger size="sm" className="w-full pl-2 text-xs sm:w-[9.5rem] sm:pl-2.5" aria-label="Asset type">
+              <SelectValue>
+                <>
+                  <span className="sm:hidden">{selectedTypeShortLabel}</span>
+                  <span className="hidden sm:inline">{selectedTypeLabel}</span>
+                </>
+              </SelectValue>
             </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false} className="w-(--anchor-width) min-w-0">
+            <SelectContent alignItemWithTrigger={false} className="w-auto min-w-(--anchor-width)">
               {typeItems.map((t) => (
                 <SelectItem key={t.value} value={t.value}>
                   {t.label}
@@ -154,7 +168,7 @@ function InflowsBody({
             disabled={switching}
             onValueChange={(v) => setKind(v ?? "all")}
           >
-            <SelectTrigger size="sm" className="w-[10.5rem] text-xs" aria-label="Amount shown">
+            <SelectTrigger size="sm" className="order-last col-span-2 w-full text-xs sm:order-none sm:col-span-1 sm:w-[10.5rem]" aria-label="Amount shown">
               <SelectValue />
             </SelectTrigger>
             <SelectContent alignItemWithTrigger={false} className="w-(--anchor-width) min-w-0">
@@ -171,10 +185,15 @@ function InflowsBody({
             disabled={switching}
             onValueChange={(v) => onCountChange(v === "24" ? 24 : 12)}
           >
-            <SelectTrigger size="sm" className="w-[9.5rem] text-xs" aria-label="Period">
-              <SelectValue />
+            <SelectTrigger size="sm" className="w-full pl-2 text-xs sm:w-[9.5rem] sm:pl-2.5" aria-label="Period">
+              <SelectValue>
+                <>
+                  <span className="sm:hidden">{count} Months</span>
+                  <span className="hidden sm:inline">Next {count} Months</span>
+                </>
+              </SelectValue>
             </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false} className="w-(--anchor-width) min-w-0">
+            <SelectContent alignItemWithTrigger={false} className="w-auto min-w-(--anchor-width)">
               {PERIODS.map((p) => (
                 <SelectItem key={p.value} value={p.value}>
                   {p.label}
