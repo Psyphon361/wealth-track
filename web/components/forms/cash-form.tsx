@@ -111,6 +111,7 @@ export function CashForm({
         control={control}
         name="kind"
         label="Account type"
+        placeholder="Choose account type"
         options={KIND_OPTIONS}
         required
       />

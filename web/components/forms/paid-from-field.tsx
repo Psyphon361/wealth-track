@@ -46,6 +46,7 @@ import { FormError } from "./fields";
 import { useFormDisabled } from "./form-disabled";
 
 const OUTSIDE = "outside";
+const LOADING_VALUE = "__loading__";
 /** State shared by the form plumbing: the field, the submit guard and the payload. */
 export interface PaidFromState {
   type: AssetType;
@@ -216,6 +217,9 @@ export function PaidFromField({ state }: { state: PaidFromState }) {
   if (loading && state.cashId !== null && state.reinvest) {
     items.push({ value: String(state.cashId), label: state.reinvest.cash_name });
   }
+  if (loading) {
+    items.push({ value: LOADING_VALUE, label: "Loading accounts…" });
+  }
   const value = state.cashId === null ? OUTSIDE : String(state.cashId);
 
   return (
@@ -229,25 +233,22 @@ export function PaidFromField({ state }: { state: PaidFromState }) {
       <Select
         items={items}
         value={value}
-        disabled={locked || loading}
-        onValueChange={(v) =>
-          state.setCashId(v === null || v === OUTSIDE ? null : Number(v))
-        }
+        disabled={locked}
+        onValueChange={(v) => {
+          if (v === null || v === LOADING_VALUE) return;
+          state.setCashId(v === OUTSIDE ? null : Number(v));
+        }}
       >
         <SelectTrigger
           id="paid_from"
           className="w-full"
           aria-invalid={!!state.error}
         >
-          {loading && state.cashId === null ? (
-            <span className="text-muted-foreground">Loading Accounts…</span>
-          ) : (
-            <SelectValue />
-          )}
+          <SelectValue />
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
           {items.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
+            <SelectItem key={o.value} value={o.value} disabled={o.value === LOADING_VALUE}>
               {o.label}
             </SelectItem>
           ))}

@@ -186,6 +186,7 @@ export function PfForm({
         control={control}
         name="kind"
         label="Account type"
+        placeholder="Choose account type"
         options={KIND_OPTIONS}
         required
       />
@@ -209,7 +210,7 @@ export function PfForm({
       <TextField
         control={control}
         name="interest_rate"
-        label="Interest rate (%)"
+        label="Interest rate p.a."
         adornment="%"
         inputMode="decimal"
         decimals={2}
