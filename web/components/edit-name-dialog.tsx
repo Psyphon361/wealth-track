@@ -116,7 +116,7 @@ function NameForm({
         />
         {error ? <p className="text-xs text-destructive">{error}</p> : null}
       </div>
-      <DialogFooter>
+      <DialogFooter className="flex-row justify-end">
         <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
           Cancel
         </Button>

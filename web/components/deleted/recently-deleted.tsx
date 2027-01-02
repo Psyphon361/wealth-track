@@ -3,9 +3,10 @@
 import { maskRupeeText, usePrivacyHidden } from "@/lib/privacy";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { ArchiveRestore, Loader2, Trash2 } from "lucide-react";
 import { AssetTypeIcon } from "@/components/asset-type-icon";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiGet, toApiMessage, type ApiMessage } from "@/lib/api";
 import { getAssetEntry } from "@/lib/asset-catalog";
@@ -152,8 +153,20 @@ export function RecentlyDeleted() {
       </div>
       <ul className="divide-y rounded-lg border">
         {items.length === 0 ? (
-          <li className="py-12 text-center text-[13.5px] text-muted-foreground">
-            No recently deleted holdings
+          <li className="flex flex-col items-center gap-3 px-4 py-12 text-center">
+            <Trash2 className="size-8 text-muted-foreground" aria-hidden />
+            <div className="max-w-sm space-y-1">
+              <h2 className="text-sm font-medium">No recently deleted holdings</h2>
+              <p className="text-[13.5px] text-muted-foreground">
+                Deleted holdings stay here for 30 days before they are permanently removed.
+              </p>
+            </div>
+            <Link
+              href="/portfolio"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Back to Portfolio
+            </Link>
           </li>
         ) : null}
         {items.map((item) => (
