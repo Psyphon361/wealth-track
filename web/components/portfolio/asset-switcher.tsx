@@ -34,16 +34,16 @@ export function AssetSwitcher({ active }: { active: AssetType }) {
           <Button
             variant="outline"
             size="sm"
-            className="h-7 gap-1.5 px-2 text-[13px] font-medium"
+            className="h-9 min-w-0 max-w-full gap-1.5 px-2 text-[13px] font-medium md:h-7"
             aria-label="Switch asset type"
           />
         }
       >
         <ActiveIcon className="size-3.5 text-primary" />
-        <span className="sm:hidden">{SHORT_LABELS[active]}</span>
+        <span className="min-w-0 truncate sm:hidden">{SHORT_LABELS[active]}</span>
         <span className="hidden max-w-[36vw] truncate sm:inline">{NAV_LABELS[active]}</span>
         {activeCount !== undefined ? (
-          <span className="num inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary/15 px-1.5 text-[11px] leading-none font-medium text-primary">
+          <span className="num inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-primary/15 px-1.5 text-[11px] leading-none font-medium text-primary">
             {activeCount}
           </span>
         ) : null}

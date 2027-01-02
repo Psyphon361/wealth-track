@@ -71,7 +71,7 @@ export function SiteHeader() {
     <div className="@container sticky top-0 z-10 shrink-0">
       <header className="flex h-12 items-center gap-1 border-b bg-background/80 px-2 backdrop-blur sm:gap-2 sm:px-4 md:rounded-t-xl @4xl:grid @4xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @4xl:items-center @4xl:gap-3">
         <div className="flex min-w-0 items-center gap-1 sm:gap-2">
-          <SidebarTrigger className="-ml-1 shrink-0 md:hidden" />
+          <SidebarTrigger className="-ml-1 size-9 shrink-0 md:hidden" />
           <Separator orientation="vertical" className="shrink-0 data-vertical:h-4 data-vertical:self-center md:hidden" />
           <Breadcrumb className="min-w-0">
             <BreadcrumbList className="flex-nowrap gap-1 sm:gap-1.5">

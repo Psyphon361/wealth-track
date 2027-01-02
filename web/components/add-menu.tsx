@@ -91,7 +91,13 @@ export function AddMenu() {
         <TooltipTrigger
           render={
             <DropdownMenuTrigger
-              render={<Button aria-label="Add asset" aria-keyshortcuts="n" />}
+              render={
+                <Button
+                  className="h-9 w-9 px-0 sm:w-auto sm:px-3 md:h-8 md:px-2.5"
+                  aria-label="Add asset"
+                  aria-keyshortcuts="n"
+                />
+              }
             />
           }
         >
@@ -99,7 +105,7 @@ export function AddMenu() {
           <span className="hidden sm:inline">Add</span>
           <kbd
             aria-hidden
-            className="hidden shrink-0 rounded border border-primary-foreground/30 bg-primary-foreground/15 px-1 font-sans text-[11px] leading-4 sm:inline"
+            className="hidden shrink-0 rounded border border-primary-foreground/30 bg-primary-foreground/15 px-1 font-sans text-[11px] leading-4 md:inline"
           >
             N
           </kbd>

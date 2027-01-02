@@ -187,7 +187,7 @@ export function GlobalSearch() {
         aria-label="Search"
         aria-haspopup="dialog"
         onClick={onMobileTap}
-        className="md:hidden"
+        className="size-9 md:hidden"
       >
         <Search aria-hidden />
       </Button>
