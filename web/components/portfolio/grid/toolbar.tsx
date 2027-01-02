@@ -22,19 +22,17 @@ import {
 import { Input } from "@/components/ui/input";
 import {
   Sheet,
-  SheetClose,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { formatDate } from "@/lib/format";
 import type { FacetValue, HoldingRow, SortDir } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { FacetedFilter, type FacetOption } from "./faceted-filter";
+import { FacetedFilter } from "./faceted-filter";
 import type { gridFeatures } from "./features";
+import { facetOptions, MobileFiltersSheet } from "./mobile-filters-sheet";
 import { DateRangeFilter, PercentRangeFilter } from "./range-filters";
-import type { FacetFilterDef, FilterDef, GridConfig } from "./types";
+import type { FilterDef, GridConfig } from "./types";
 import type { FilterPatch, HoldingsFilters } from "./use-holdings-query";
 
 /** Free-text facets get a search box beyond this many options. */
@@ -52,38 +50,24 @@ export function countActiveFilters(
   }).length;
 }
 
-function facetOptions(
-  def: FacetFilterDef,
-  values: FacetValue[],
-  selected: string[],
-): FacetOption<string>[] {
-  const counts = new Map(values.map((v) => [v.value, v.count]));
-  const known = def.labels ? Object.keys(def.labels) : values.map((v) => v.value);
-  const all = [...known, ...selected.filter((s) => !known.includes(s))];
-  return all
-    .filter((v) => counts.has(v) || selected.includes(v))
-    .map((v) => ({
-      value: v,
-      label: def.labels?.[v] ?? v,
-      count: counts.get(v) ?? 0,
-    }));
-}
-
 const SEARCH_DEBOUNCE_MS = 300;
 
 export function SearchInput({
   value,
   placeholder,
+  mobilePlaceholder = "Search…",
   label,
   onSearch,
   className = "w-full sm:w-64",
 }: {
   value: string;
   placeholder: string;
+  mobilePlaceholder?: string;
   label: string;
   onSearch: (q: string) => void;
   className?: string;
 }) {
+  const mobile = useIsMobile();
   const [text, setText] = useState(value);
   // Last value we pushed to the URL; used to tell our own echo from back/forward.
   const [sent, setSent] = useState(value);
@@ -115,10 +99,59 @@ export function SearchInput({
         type="text"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={placeholder}
+        placeholder={mobile ? mobilePlaceholder : placeholder}
         aria-label={label}
         className="h-8 pl-8"
       />
+    </div>
+  );
+}
+
+function ActiveFilterChips({ defs, params, onFilters, onReset }: {
+  defs: FilterDef[];
+  params: HoldingsFilters["params"];
+  onFilters: (patch: FilterPatch) => void;
+  onReset: () => void;
+}) {
+  const chips = defs.flatMap((def) => {
+    if (def.kind === "facet") {
+      const selected = params[def.key] ?? [];
+      return selected.map((value) => ({
+        key: JSON.stringify([def.key, value]),
+        label: def.labels?.[value] ?? value,
+        remove: () => onFilters({ params: { [def.key]: selected.filter((v) => v !== value) } }),
+      }));
+    }
+    const [loKey, hiKey] = def.kind === "range" ? [def.minKey, def.maxKey] : [def.fromKey, def.toKey];
+    const lo = params[loKey]?.[0];
+    const hi = params[hiKey]?.[0];
+    if (!lo && !hi) return [];
+    const format = (value: string) => def.kind === "range" ? `${value}%` : formatDate(value);
+    const summary = lo && hi ? `${format(lo)} – ${format(hi)}` : lo ? `≥ ${format(lo)}` : `≤ ${format(hi!)}`;
+    return [{
+      key: loKey,
+      label: `${def.title}: ${summary}`,
+      remove: () => onFilters({ params: { [loKey]: [], [hiKey]: [] } }),
+    }];
+  });
+
+  return (
+    <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 md:hidden">
+      {chips.map(({ key, label, remove }) => (
+        <Button
+          type="button"
+          key={key}
+          size="sm"
+          variant="secondary"
+          aria-label={`Remove ${label}`}
+          onClick={remove}
+          className="h-auto min-h-7 max-w-full rounded-full py-1 text-left whitespace-normal wrap-anywhere"
+        >
+          <span className="min-w-0">{label}</span>
+          <X aria-hidden />
+        </Button>
+      ))}
+      <Button type="button" size="sm" variant="ghost" onClick={onReset}>Clear all</Button>
     </div>
   );
 }
@@ -144,6 +177,12 @@ export function Toolbar<TRow extends HoldingRow>({
   onSort: (sort: string, dir: SortDir) => void;
   closedTab: boolean;
 }) {
+  const [resetNonce, setResetNonce] = useState(0);
+  const reset = () => {
+    setResetNonce((nonce) => nonce + 1);
+    onReset();
+  };
+
   function renderFilter(def: FilterDef) {
     if (def.kind === "facet") {
       const selected = filters.params[def.key] ?? [];
@@ -206,7 +245,7 @@ export function Toolbar<TRow extends HoldingRow>({
     : config.columnLabels;
 
   return (
-    <div className="flex min-w-0 items-center gap-2 md:flex-wrap">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       <SearchInput
         className="min-w-0 flex-1 md:w-64 md:flex-none"
         value={filters.q}
@@ -222,7 +261,7 @@ export function Toolbar<TRow extends HoldingRow>({
             variant="ghost"
             size="sm"
             className="h-8 text-[12.5px]"
-            onClick={onReset}
+            onClick={reset}
           >
             <X aria-hidden />
             Reset
@@ -308,25 +347,21 @@ export function Toolbar<TRow extends HoldingRow>({
                 <span className="rounded-full bg-muted px-1.5 text-xs">{activeFilterCount}</span>
               ) : null}
             </SheetTrigger>
-            <SheetContent side="bottom" className="max-h-[80dvh] rounded-t-2xl">
-              <SheetHeader>
-                <SheetTitle>Filters</SheetTitle>
-              </SheetHeader>
-              <div className="flex min-w-0 flex-wrap items-start gap-2 overflow-y-auto px-4 [&>button]:h-auto [&>button]:min-h-8 [&>button]:max-w-full [&>button]:flex-wrap [&>button]:py-1 [&>button]:whitespace-normal [&>button]:wrap-anywhere [&_[data-slot=badge]]:h-auto [&_[data-slot=badge]]:max-w-full [&_[data-slot=badge]]:whitespace-normal [&_[data-slot=badge]]:wrap-anywhere">
-                {config.filters.map(renderFilter)}
-              </div>
-              <SheetFooter className="flex-row justify-end">
-                {hasFilters ? (
-                  <Button type="button" variant="outline" onClick={onReset}>
-                    Reset
-                  </Button>
-                ) : null}
-                <SheetClose render={<Button type="button" />}>Done</SheetClose>
-              </SheetFooter>
-            </SheetContent>
+            <MobileFiltersSheet
+              defs={config.filters}
+              filters={filters}
+              facets={facets}
+              hasFilters={hasFilters}
+              onFilters={onFilters}
+              onReset={reset}
+              resetNonce={resetNonce}
+            />
           </Sheet>
         ) : null}
       </div>
+      {activeFilterCount > 0 && (
+        <ActiveFilterChips defs={config.filters} params={filters.params} onFilters={onFilters} onReset={reset} />
+      )}
     </div>
   );
 }
