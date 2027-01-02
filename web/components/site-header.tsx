@@ -73,8 +73,8 @@ export function SiteHeader() {
   const crumbs = getCrumbs(pathname, detailLabel);
   const holdingDetailHref = pathname.startsWith("/portfolio/") && crumbs.length === 3 ? crumbs[1].href : undefined;
   return (
-    <div className="@container sticky top-0 z-10 shrink-0">
-      <header className="flex h-12 items-center gap-1 border-b bg-background/80 px-2 backdrop-blur sm:gap-2 sm:px-4 md:rounded-t-xl @4xl:grid @4xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @4xl:items-center @4xl:gap-3">
+    <div className="@container sticky top-0 z-10 shrink-0 bg-background/80 backdrop-blur pt-[env(safe-area-inset-top)] md:rounded-t-xl">
+      <header className="flex h-12 items-center gap-1 border-b pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:gap-2 sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] @4xl:grid @4xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @4xl:items-center @4xl:gap-3">
         <div className="flex min-w-0 items-center gap-1 sm:gap-2">
           <SidebarTrigger className="-ml-1 size-9 shrink-0 md:hidden" />
           <Separator orientation="vertical" className="shrink-0 data-vertical:h-4 data-vertical:self-center md:hidden" />

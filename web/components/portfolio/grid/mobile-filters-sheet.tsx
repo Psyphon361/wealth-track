@@ -235,7 +235,7 @@ function FilterBody({ defs, filters, facets, hasFilters, onFilters, onReset }: S
 
   return (
     <>
-      <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto px-4">
+      <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-y-contain px-4">
         {defs.map((def) => {
           if (def.kind !== "facet") return renderRange(def);
           const selected = filters.params[def.key] ?? [];

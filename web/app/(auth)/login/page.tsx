@@ -18,7 +18,7 @@ async function Form({ searchParams }: Pick<PageProps<"/login">, "searchParams">)
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <main className="flex min-h-screen items-center justify-center px-4">
+    <main className="flex min-h-screen items-center justify-center pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
       <Suspense fallback={null}>
         <Form searchParams={searchParams} />
       </Suspense>

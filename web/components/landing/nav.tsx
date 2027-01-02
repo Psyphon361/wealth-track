@@ -26,13 +26,13 @@ export function Nav({ cta }: { cta: React.ReactNode }) {
   return (
     <header
       className={cn(
-        "sticky top-0 z-50 border-b transition-colors",
+        "sticky top-0 z-50 border-b pt-[env(safe-area-inset-top)] transition-colors",
         scrolled
           ? "border-border bg-background/60 backdrop-blur-md"
           : "border-transparent bg-transparent",
       )}
     >
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
         <Link href="/" aria-label="Wealth Tracker home">
           <Wordmark />
         </Link>

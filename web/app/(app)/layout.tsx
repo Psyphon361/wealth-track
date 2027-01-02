@@ -17,12 +17,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <PrivacyProvider>
             <Suspense
               fallback={
-                <header className="sticky top-0 z-10 h-12 shrink-0 border-b bg-background/80 md:rounded-t-xl" />
+                <header className="sticky top-0 z-10 h-[calc(3rem+env(safe-area-inset-top))] shrink-0 border-b bg-background/80 md:rounded-t-xl" />
               }
             >
               <SiteHeader />
             </Suspense>
-            <div className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-3 pt-6 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:px-4 md:py-6">
+            <div className="mx-auto w-full min-w-0 max-w-7xl flex-1 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-6 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))] md:py-6">
               {children}
             </div>
             <Suspense>

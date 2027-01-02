@@ -194,13 +194,13 @@ function AttentionStrip({
       </div>
       <SheetContent
         side="right"
-        className="data-[side=right]:w-full data-[side=right]:sm:max-w-[420px] data-[nested-dialog-open]:pointer-events-none flex flex-col gap-0 p-0"
+        className="data-[side=right]:w-full data-[side=right]:sm:max-w-[420px] data-[nested-dialog-open]:pointer-events-none flex flex-col gap-0 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
       >
         <SheetHeader className="border-b border-border px-4 py-3.5 pr-10">
           <SheetTitle>{hasAction ? "Upcoming & Action Needed" : "Upcoming"}</SheetTitle>
           <SheetDescription className="num">{total} {total === 1 ? "item" : "items"}</SheetDescription>
         </SheetHeader>
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
+        <div className="flex-1 overflow-y-auto overscroll-y-contain px-4 py-4 space-y-5">
           {attention.counts.maturing > 0 ? (
             <MaturingGroup rows={attention.maturing} count={attention.counts.maturing} />
           ) : null}
