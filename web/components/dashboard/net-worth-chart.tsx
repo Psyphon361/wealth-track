@@ -3,8 +3,16 @@
 import { usePrivacyHidden } from "@/lib/privacy";
 import { useIsMobile } from "@/hooks/use-mobile";
 
-import { useEffect, useState } from "react";
-import { Area, AreaChart, CartesianGrid, Line, XAxis, YAxis } from "recharts";
+import { useEffect, useRef, useState } from "react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  Line,
+  ReferenceLine,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -47,6 +55,7 @@ const RANGES: { value: NetWorthRange; label: string }[] = [
   { value: "1y", label: "1Y" },
   { value: "all", label: "All" },
 ];
+const Y_AXIS_WIDTH = 56;
 
 const config = {
   current: { label: "Current", color: "var(--gain)" },
@@ -61,6 +70,8 @@ type ErrorState = {
 
 export function NetWorthChart({ data }: { data: DashboardResponse }) {
   usePrivacyHidden();
+  const isMobile = useIsMobile();
+  const [scrubIndex, setScrubIndex] = useState<number | null>(null);
   const [range, setRange] = useState<NetWorthRange>("1y");
   const [last, setLast] = useState<NetWorthHistory | null>(null);
   const [errorState, setErrorState] = useState<ErrorState>(null);
@@ -101,6 +112,21 @@ export function NetWorthChart({ data }: { data: DashboardResponse }) {
   }, [hasCached]);
 
   const shown = cached ?? last;
+  const [scrubContext, setScrubContext] = useState({
+    range,
+    points: shown?.points,
+    fullScreen,
+    isMobile,
+  });
+  if (
+    scrubContext.range !== range ||
+    scrubContext.points !== shown?.points ||
+    scrubContext.fullScreen !== fullScreen ||
+    scrubContext.isMobile !== isMobile
+  ) {
+    setScrubContext({ range, points: shown?.points, fullScreen, isMobile });
+    setScrubIndex(null);
+  }
   const error = !cached && errorState?.range === range ? errorState : null;
   const loading = !cached && !error;
 
@@ -109,6 +135,28 @@ export function NetWorthChart({ data }: { data: DashboardResponse }) {
   const growth = cached ? rangeGrowth(cached.points) : null;
   const growthTone = growth === null ? "" : gainTone(growth);
   const rangeLabel = RANGES.find((r) => r.value === range)?.label ?? "";
+  const scrubbedPoint = isMobile && scrubIndex !== null
+    ? shown?.points[scrubIndex]
+    : undefined;
+  const headline = formatINR(scrubbedPoint?.current ?? data.total_current);
+  const growthLine = (
+    <GrowthLine
+      loading={loading}
+      growth={growth}
+      growthTone={growthTone}
+      rangeLabel={rangeLabel}
+    />
+  );
+  const readout = isMobile ? (
+    <div className="min-h-5">
+      {scrubbedPoint ? (
+        <p className="text-xs whitespace-nowrap text-muted-foreground">
+          {formatDate(scrubbedPoint.date)} · Invested{" "}
+          <span className="num">{formatINR(scrubbedPoint.invested)}</span>
+        </p>
+      ) : growthLine}
+    </div>
+  ) : growthLine;
 
   return (
     <Card size="sm" className="px-4" aria-busy={loading}>
@@ -130,19 +178,22 @@ export function NetWorthChart({ data }: { data: DashboardResponse }) {
       </div>
 
       <p className="num text-2xl font-semibold whitespace-nowrap">
-        {formatINR(data.total_current)}
+        {headline}
       </p>
 
       <SummaryStats data={data} />
 
-      <GrowthLine
-        loading={loading}
-        growth={growth}
-        growthTone={growthTone}
-        rangeLabel={rangeLabel}
-      />
+      {readout}
 
-      <ChartBody shown={shown} error={error} loading={loading} up={up} />
+      <ChartBody
+        shown={shown}
+        error={error}
+        loading={loading}
+        up={up}
+        isMobile={isMobile}
+        scrubIndex={scrubIndex}
+        onScrubChange={setScrubIndex}
+      />
 
       <Dialog open={fullScreen} onOpenChange={setFullScreen}>
         <DialogContent
@@ -168,19 +219,17 @@ export function NetWorthChart({ data }: { data: DashboardResponse }) {
             </div>
           </div>
           <p className="num text-2xl font-semibold whitespace-nowrap">
-            {formatINR(data.total_current)}
+            {headline}
           </p>
-          <GrowthLine
-            loading={loading}
-            growth={growth}
-            growthTone={growthTone}
-            rangeLabel={rangeLabel}
-          />
+          {readout}
           <ChartBody
             shown={shown}
             error={error}
             loading={loading}
             up={up}
+            isMobile={isMobile}
+            scrubIndex={scrubIndex}
+            onScrubChange={setScrubIndex}
             fill
           />
         </DialogContent>
@@ -250,16 +299,22 @@ function ChartBody({
   error,
   loading,
   up,
+  isMobile,
+  scrubIndex,
+  onScrubChange,
   fill = false,
 }: {
   shown: NetWorthHistory | null;
   error: { message: string; description: string } | null;
   loading: boolean;
   up: boolean;
+  isMobile: boolean;
+  scrubIndex: number | null;
+  onScrubChange: (index: number | null) => void;
   fill?: boolean;
 }) {
   usePrivacyHidden();
-  const isMobile = useIsMobile();
+  const lastTouchEndRef = useRef(0);
   if (!shown && loading) {
     return (
       <Skeleton
@@ -293,6 +348,25 @@ function ChartBody({
   }
   if (!shown) return null;
   const yAxis = niceYAxis(shown.points);
+  const rightMargin = fill ? 28 : 8;
+  const pointCount = shown.points.length;
+  const scrubbedPoint = isMobile && scrubIndex !== null
+    ? shown.points[scrubIndex]
+    : undefined;
+  const clampIndex = (index: number) => Math.max(0, Math.min(pointCount - 1, index));
+  const scrubTouch = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (pointCount === 0 || !event.touches.length) return;
+    if (pointCount === 1) {
+      onScrubChange(0);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const plotLeft = rect.left + Y_AXIS_WIDTH;
+    const plotWidth = Math.max(1, rect.width - Y_AXIS_WIDTH - rightMargin);
+    const fraction = (event.touches[0].clientX - plotLeft) / plotWidth;
+    const index = Math.round(fraction * (pointCount - 1));
+    onScrubChange(clampIndex(index));
+  };
   return (
     <div
       className={cn(
@@ -302,11 +376,38 @@ function ChartBody({
     >
       <ChartContainer
         config={config}
-        className={cn("w-full", fill ? "aspect-auto min-h-0 flex-1" : "h-[220px]")}
+        className={cn(
+          "w-full",
+          isMobile && "touch-pan-y select-none",
+          fill ? "aspect-auto min-h-0 flex-1" : "h-[220px]",
+        )}
+        onTouchStart={isMobile ? scrubTouch : undefined}
+        onTouchMove={isMobile ? scrubTouch : undefined}
+        onTouchEnd={isMobile ? () => {
+          lastTouchEndRef.current = Date.now();
+          onScrubChange(null);
+        } : undefined}
+        onTouchCancel={isMobile ? () => {
+          lastTouchEndRef.current = Date.now();
+          onScrubChange(null);
+        } : undefined}
+        onMouseLeave={isMobile ? () => onScrubChange(null) : undefined}
       >
         <AreaChart
           data={shown.points}
-          margin={{ top: 8, right: fill ? 28 : 8, left: 0, bottom: 0 }}
+          margin={{ top: 8, right: rightMargin, left: 0, bottom: 0 }}
+          onMouseMove={isMobile ? ({ activeTooltipIndex }) => {
+            if (Date.now() - lastTouchEndRef.current < 500) return;
+            if (pointCount === 0) return;
+            if (pointCount === 1) {
+              onScrubChange(0);
+              return;
+            }
+            if (activeTooltipIndex == null || activeTooltipIndex === "") return;
+            const index = Number(activeTooltipIndex);
+            if (Number.isInteger(index)) onScrubChange(clampIndex(index));
+          } : undefined}
+          onMouseLeave={isMobile ? () => onScrubChange(null) : undefined}
         >
           <CartesianGrid vertical={false} strokeOpacity={0.4} />
           <XAxis
@@ -324,7 +425,7 @@ function ChartBody({
             tickFormatter={(v: string) => tickLabel(v, shown.range)}
           />
           <YAxis
-            width={56}
+            width={Y_AXIS_WIDTH}
             tickLine={false}
             axisLine={false}
             domain={yAxis.domain}
@@ -333,7 +434,7 @@ function ChartBody({
           />
           <ChartTooltip
             cursor={false}
-            content={({ active, payload }) => {
+            content={isMobile ? () => null : ({ active, payload }) => {
               if (!active || !payload?.length) return null;
               const p = payload[0].payload as {
                 date: string;
@@ -384,6 +485,13 @@ function ChartBody({
             dot={false}
             isAnimationActive={false}
           />
+          {scrubbedPoint && (
+            <ReferenceLine
+              x={scrubbedPoint.date}
+              stroke="var(--border)"
+              strokeDasharray="3 3"
+            />
+          )}
         </AreaChart>
       </ChartContainer>
       <div className="flex items-center justify-center gap-4 pt-2 text-xs text-muted-foreground">
