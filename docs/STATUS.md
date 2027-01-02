@@ -1,6 +1,8 @@
-# STATUS — handoff notes (last updated 2026-12-31)
+# STATUS — handoff notes (last updated 2027-01-02)
 
 ## Done (committed on `main` unless noted)
+
+- 2027-01-02: Mobile input typography normalized (uncommitted): standard inputs and textareas use 16px text on phones, 13.5px placeholders and 13.5px text from `md` up; dialog overrides removed. Global search retains 16px input text at both breakpoints with 13.5px placeholder text (SPEC §5).
 
 - 2026-12-31: EPF/VPF recurring monthly contributions and PF annual compounding built locally (uncommitted): migration `0035`, daily FY interest estimate with 31 March credit for EPF/VPF/PPF, recurring deposits on the 1st, Update Balance reconciliation and guards, web toggle, grid/details and tax-free interest estimate. SPEC §1–§5, §9. Neon migration pending approval.
 

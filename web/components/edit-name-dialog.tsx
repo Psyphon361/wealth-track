@@ -111,7 +111,6 @@ function NameForm({
           autoComplete="name"
           disabled={saving}
           aria-invalid={error ? true : undefined}
-          className="text-base md:text-sm"
           autoFocus
         />
         {error ? <p className="text-xs text-destructive">{error}</p> : null}

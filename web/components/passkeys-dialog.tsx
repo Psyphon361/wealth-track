@@ -232,7 +232,6 @@ function Passkeys({ onBusyChange }: { onBusyChange: (busy: boolean) => void }) {
             autoComplete="off"
             disabled={busy}
             aria-invalid={nameError ? true : undefined}
-            className="text-base md:text-sm"
           />
           <Button type="submit" disabled={busy}>
             {adding ? <Loader2 className="animate-spin" aria-hidden /> : null}

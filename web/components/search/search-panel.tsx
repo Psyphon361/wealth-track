@@ -272,7 +272,7 @@ export function SearchPanel({ variant, inputRef, isMac, keyboardOpen, onClose, o
             spellCheck={false}
             enterKeyHint="search"
             className={cn(
-              "min-w-0 flex-1 bg-transparent outline-hidden placeholder:text-muted-foreground",
+              "min-w-0 flex-1 bg-transparent outline-hidden placeholder:text-muted-foreground placeholder:text-[13.5px]",
               "h-full text-[16px]",
             )}
           />
