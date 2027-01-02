@@ -83,9 +83,9 @@ export function LiquidityCard({ liquidity }: { liquidity: AnalyticsLiquidity }) 
                   style={{ backgroundColor: COLORS[b.key] ?? COLORS.not_classified }}
                   aria-hidden="true"
                 />
-                <span className="min-w-0 flex-1 truncate">
+                <span className="min-w-0 flex-1 sm:truncate">
                   {b.label}
-                  <span className="ml-2 text-xs text-muted-foreground">{HINTS[b.key]}</span>
+                  <span className="block text-xs text-muted-foreground sm:ml-2 sm:inline">{HINTS[b.key]}</span>
                 </span>
                 <span className="num shrink-0 text-right">{formatINR(b.amount)}</span>
                 <span className="num w-14 shrink-0 text-right text-muted-foreground">

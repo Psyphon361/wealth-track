@@ -109,7 +109,7 @@ export function ComingUpCard({ comingUp }: { comingUp: AnalyticsComingUp }) {
               <Link href={`/portfolio/${r.type}/${r.id}`} className={rowCls}>
                 <DateBlock iso={r.maturity_date} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate">{r.name}</span>
+                  <span className="line-clamp-2 wrap-anywhere sm:line-clamp-none sm:truncate">{r.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {TYPE_LABELS[r.type] ?? r.type} ·{" "}
                     <span className="num">{formatPct(r.rate)}</span>
@@ -142,18 +142,22 @@ export function ComingUpCard({ comingUp }: { comingUp: AnalyticsComingUp }) {
                   <Link href={`/portfolio/${r.type}/${r.id}`} className={rowCls}>
                     <DateBlock iso={r.maturity_date} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate">{r.name}</span>
+                      <span className="line-clamp-2 wrap-anywhere sm:line-clamp-none sm:truncate">{r.name}</span>
                       <span className="block truncate text-xs text-muted-foreground">
                         {TYPE_LABELS[r.type] ?? r.type}
                       </span>
                     </span>
-                    {!r.settled && (
-                      <span className="shrink-0 rounded-full border border-foreground/30 px-2 py-0.5 text-[11px] text-foreground">
-                        Not Settled
+                    {(!r.settled || r.amount != null) && (
+                      <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-2.5">
+                        {r.amount != null && (
+                          <span className="num shrink-0 text-right sm:order-last">{formatINR(r.amount)}</span>
+                        )}
+                        {!r.settled && (
+                          <span className="shrink-0 rounded-full border border-foreground/30 px-2 py-0.5 text-[11px] text-foreground">
+                            Not Settled
+                          </span>
+                        )}
                       </span>
-                    )}
-                    {r.amount != null && (
-                      <span className="num shrink-0 text-right">{formatINR(r.amount)}</span>
                     )}
                   </Link>
                 </li>
