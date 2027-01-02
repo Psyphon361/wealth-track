@@ -209,21 +209,38 @@ function FilterBody({ defs, filters, facets, hasFilters, onFilters, onReset }: S
           )}
         </div>
         {calendarOpen && (
-          <Calendar
-            key={openCalendar}
-            mode="single"
-            captionLayout="dropdown"
-            weekStartsOn={1}
-            startMonth={new Date(1990, 0)}
-            endMonth={new Date(new Date().getFullYear() + 40, 11)}
-            defaultMonth={selected}
-            selected={selected}
-            className="mx-auto max-w-full rounded-lg border"
-            onSelect={(day) => {
-              if (day) setBounds(openCalendar === loKey ? [toISODate(day), hi] : [lo, toISODate(day)]);
-              setOpenCalendar(null);
-            }}
-          />
+          <div className="mx-auto w-fit max-w-full rounded-lg border">
+            <Calendar
+              key={openCalendar}
+              mode="single"
+              captionLayout="dropdown"
+              weekStartsOn={1}
+              startMonth={new Date(1990, 0)}
+              endMonth={new Date(new Date().getFullYear() + 40, 11)}
+              defaultMonth={selected}
+              selected={selected}
+              className="max-w-full rounded-lg"
+              onSelect={(day) => {
+                if (day) setBounds(openCalendar === loKey ? [toISODate(day), hi] : [lo, toISODate(day)]);
+                setOpenCalendar(null);
+              }}
+            />
+            <div className="border-t border-border/80 p-1.5">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 w-full text-xs font-medium text-primary hover:bg-primary/10 hover:text-primary"
+                onClick={() => {
+                  const today = toISODate(new Date());
+                  setBounds(openCalendar === loKey ? [today, hi] : [lo, today]);
+                  setOpenCalendar(null);
+                }}
+              >
+                Today
+              </Button>
+            </div>
+          </div>
         )}
         <div className="flex justify-between gap-2">
           <Button type="button" variant="ghost" size="sm" disabled={!lo && !hi && committed.every((v) => !v)} onClick={() => commit("", "")}>Clear</Button>

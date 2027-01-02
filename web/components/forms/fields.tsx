@@ -414,6 +414,10 @@ export function DateField<TIn extends FieldValues, TOut>({
       render={({ field, fieldState }) => {
         const value = String(field.value ?? "");
         const selected = parseISODate(value);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const todayDisabled = (minParsed !== undefined && today < minParsed)
+          || (maxParsed !== undefined && today > maxParsed);
         return (
           <Field data-invalid={fieldState.invalid} className="gap-1.5">
             <Label id={name} label={label} required={required} />
@@ -454,6 +458,21 @@ export function DateField<TIn extends FieldValues, TOut>({
                     setOpen(false);
                   }}
                 />
+                <div className="border-t border-border/80 p-1.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-full text-xs font-medium text-primary hover:bg-primary/10 hover:text-primary"
+                    disabled={todayDisabled}
+                    onClick={() => {
+                      field.onChange(toISODate(today));
+                      setOpen(false);
+                    }}
+                  >
+                    Today
+                  </Button>
+                </div>
               </PopoverContent>
             </Popover>
             {readOnly ? (

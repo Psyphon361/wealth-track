@@ -245,6 +245,20 @@ function DatePick({
               setOpen(false);
             }}
           />
+          <div className="border-t border-border/80 p-1.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 w-full text-xs font-medium text-primary hover:bg-primary/10 hover:text-primary"
+              onClick={() => {
+                onChange(toISODate(new Date()));
+                setOpen(false);
+              }}
+            >
+              Today
+            </Button>
+          </div>
         </PopoverContent>
       </Popover>
     </div>
