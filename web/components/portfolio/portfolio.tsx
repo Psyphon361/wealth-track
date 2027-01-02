@@ -21,6 +21,7 @@ import { addLabel as addLabelFor } from "@/lib/portfolio-nav";
 import { isDeleteBlocked } from "@/lib/delete-guard";
 import { DeleteDialog, type DeleteTarget } from "./delete-dialog";
 import { EditDialog } from "./edit-dialog";
+import { MobileAssetStrip } from "./mobile-asset-strip";
 import { bondConfig } from "./grid/configs/bond";
 import { cashConfig } from "./grid/configs/cash";
 import { otherConfig } from "./grid/configs/other";
@@ -414,6 +415,15 @@ function MfPortfolio() {
 
 export function Portfolio({ type }: { type: AssetType }) {
   usePrivacyHidden();
+  return (
+    <>
+      <MobileAssetStrip active={type} />
+      <PortfolioContent type={type} />
+    </>
+  );
+}
+
+function PortfolioContent({ type }: { type: AssetType }) {
   switch (type) {
     case "fd":
       return <TypedPortfolio config={fdConfig} />;

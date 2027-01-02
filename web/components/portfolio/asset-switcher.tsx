@@ -14,6 +14,13 @@ const ASSET_ICONS = Object.fromEntries(
   ASSET_CATALOG.map((asset) => [asset.type, asset.icon]),
 ) as Record<AssetType, LucideIcon>;
 
+const SHORT_LABELS: Record<AssetType, string> = {
+  ...NAV_LABELS,
+  pf: "PF",
+  mf: "MF",
+  gold: "Gold",
+};
+
 export function AssetSwitcher({ active }: { active: AssetType }) {
   const [open, setOpen] = useState(false);
   const counts = usePortfolioCounts();
@@ -33,7 +40,8 @@ export function AssetSwitcher({ active }: { active: AssetType }) {
         }
       >
         <ActiveIcon className="size-3.5 text-primary" />
-        <span className="max-w-[36vw] truncate">{NAV_LABELS[active]}</span>
+        <span className="sm:hidden">{SHORT_LABELS[active]}</span>
+        <span className="hidden max-w-[36vw] truncate sm:inline">{NAV_LABELS[active]}</span>
         {activeCount !== undefined ? (
           <span className="num inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary/15 px-1.5 text-[11px] leading-none font-medium text-primary">
             {activeCount}
