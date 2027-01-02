@@ -65,7 +65,7 @@ export function HoldingsByType({ data }: { data: DashboardResponse }) {
       <div className="min-w-0 sm:hidden">
         {groups.map((g) => (
           <Fragment key={g.name}>
-            {g.showSubtotal && (
+            {g.showSubtotal && g.rows.length > 1 && (
               <div className="grid grid-cols-2 items-baseline gap-2 border-b border-border/40 bg-muted/20 px-3 py-2">
                 <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-muted-foreground">
                   <span className="text-[11px] font-medium tracking-wider uppercase">{g.name}</span>
@@ -124,7 +124,7 @@ export function HoldingsByType({ data }: { data: DashboardResponse }) {
             {formatINR(data.total_current)}
             {data.total_gain !== null && (
               <span className={cn("block text-xs", tone(data.total_gain))}>
-                {signed(data.total_gain)}
+                {signed(data.total_gain)} {signedPct(data.gain_pct)}
               </span>
             )}
           </span>

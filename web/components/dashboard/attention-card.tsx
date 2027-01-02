@@ -177,8 +177,8 @@ function AttentionStrip({
 
   return (
     <Sheet open={sheetOpen} onOpenChange={handleSheetOpenChange}>
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3.5 py-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 min-w-0">
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3.5 py-2.5 text-xs sm:flex-wrap">
+        <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 sm:flex-initial sm:gap-x-3.5 sm:gap-y-1.5">
           {segments.map((segment, index) => (
             <span key={segment.key} className="inline-flex min-w-0 items-center gap-x-3.5">
               {index > 0 ? <span aria-hidden="true" className="hidden sm:inline text-border">|</span> : null}
@@ -187,7 +187,9 @@ function AttentionStrip({
           ))}
         </div>
         <SheetTrigger className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-sm text-xs font-medium text-primary hover:underline whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          View upcoming <ArrowRight className="size-3.5" aria-hidden="true" />
+          <span className="sm:hidden">View</span>
+          <span className="hidden sm:inline">View upcoming</span>
+          <ArrowRight className="size-3.5" aria-hidden="true" />
         </SheetTrigger>
       </div>
       <SheetContent
