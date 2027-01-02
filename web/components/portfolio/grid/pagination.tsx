@@ -17,6 +17,7 @@ export function Pagination<TRow extends RowData>({
 }) {
   const { pageIndex } = table.state.pagination;
   const pageCount = Math.max(1, table.getPageCount());
+  if (pageCount <= 1) return null;
   const atStart = pageIndex <= 0;
   const atEnd = pageIndex + 1 >= pageCount;
 
