@@ -38,7 +38,7 @@ function DeletedRow({
           <span className="num">{formatDate(item.deleted_at)}</span>
         </p>
       </div>
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex w-full shrink-0 items-center justify-between gap-3 pl-12 sm:w-auto sm:justify-end sm:pl-0">
         <span className="num text-xs text-muted-foreground">
           {item.days_left} {item.days_left === 1 ? "day" : "days"} left
         </span>
