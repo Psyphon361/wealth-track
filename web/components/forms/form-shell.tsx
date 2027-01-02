@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
+import { createContext, useContext } from "react";
 import { Button } from "@/components/ui/button";
 import { DuplicateDialog, type DuplicateDialogProps } from "./duplicate-dialog";
 import { FormDisabledContext, useReportBusy } from "./form-disabled";
@@ -9,6 +10,16 @@ import {
   ReinvestNote,
   type PaidFromState,
 } from "./paid-from-field";
+
+const FormStickyFooterContext = createContext(false);
+
+export function FormStickyFooterProvider({ children }: { children: React.ReactNode }) {
+  return (
+    <FormStickyFooterContext.Provider value={true}>
+      {children}
+    </FormStickyFooterContext.Provider>
+  );
+}
 
 export function FormShell({
   onSubmit,
@@ -36,6 +47,7 @@ export function FormShell({
   children: React.ReactNode;
 }) {
   useReportBusy(saving);
+  const sticky = useContext(FormStickyFooterContext);
   return (
     <>
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
@@ -48,18 +60,23 @@ export function FormShell({
             </div>
           </fieldset>
         </FormDisabledContext.Provider>
-        <div className="flex items-center justify-end gap-2 pt-2">
+        <div
+          className={sticky
+            ? "sticky bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom))] z-10 -mx-5 mt-4 flex items-center justify-end gap-2 border-t border-border/80 bg-background/95 px-5 py-2.5 backdrop-blur-md md:static md:mx-0 md:mt-0 md:border-t-0 md:bg-transparent md:px-0 md:pt-2 md:pb-0 md:backdrop-blur-none"
+            : "flex items-center justify-end gap-2 pt-2"}
+        >
           {onCancel ? (
             <Button
               type="button"
               variant="ghost"
               onClick={onCancel}
               disabled={saving}
+              className={sticky ? "h-10 md:h-8" : undefined}
             >
               Cancel
             </Button>
           ) : null}
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving} className={sticky ? "h-10 md:h-8" : undefined}>
             {saving ? <Loader2 className="size-3.5 animate-spin" /> : null}
             {saving
               ? (savingLabel ?? "Saving…")

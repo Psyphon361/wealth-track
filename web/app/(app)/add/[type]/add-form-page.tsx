@@ -6,6 +6,7 @@ import { AssetTypeIcon } from "@/components/asset-type-icon";
 import { AssetForm } from "@/components/forms/asset-form";
 import { CasImport } from "@/components/forms/cas-import/cas-import";
 import { FormBusyContext } from "@/components/forms/form-disabled";
+import { FormStickyFooterProvider } from "@/components/forms/form-shell";
 import { SipForm } from "@/components/forms/sip-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -103,110 +104,112 @@ export function AddFormPage({ type }: { type: AssetType }) {
             </p>
           </div>
         )}
-        <Card className="min-w-0 px-5 py-4 md:px-8 md:py-5">
-          <CardContent className="min-w-0 px-0">
-            {type === "mf" && mfTab === "cas" && (
-              <CasImport key={`cas-${formKey}`} onImported={onSaved} />
-            )}
-            {type === "fd" && (
-              <AssetForm
-                key={formKey}
-                type="fd"
-                reinvest={reinvest}
-                onSaved={onSaved}
-                onCancel={onCancel}
-              />
-            )}
-            {type === "rd" && (
-              <AssetForm
-                key={formKey}
-                type="rd"
-                reinvest={reinvest}
-                onSaved={onSaved}
-                onCancel={onCancel}
-              />
-            )}
-            {type === "stock" && (
-              <AssetForm
-                key={formKey}
-                type="stock"
-                reinvest={reinvest}
-                onSaved={onSaved}
-                onCancel={onCancel}
-              />
-            )}
-            {type === "bond" && (
-              <AssetForm
-                key={formKey}
-                type="bond"
-                reinvest={reinvest}
-                onSaved={onSaved}
-                onCancel={onCancel}
-              />
-            )}
-            {type === "gold" && (
-              <AssetForm
-                key={formKey}
-                type="gold"
-                reinvest={reinvest}
-                onSaved={onSaved}
-                onCancel={onCancel}
-              />
-            )}
-            {type === "cash" && (
-              <AssetForm
-                key={formKey}
-                type="cash"
-                reinvest={reinvest}
-                onSaved={onSaved}
-                onCancel={onCancel}
-              />
-            )}
-            {type === "pf" && (
-              <AssetForm
-                key={formKey}
-                type="pf"
-                reinvest={reinvest}
-                onSaved={onSaved}
-                onCancel={onCancel}
-              />
-            )}
-            {type === "nps" && (
-              <AssetForm
-                key={formKey}
-                type="nps"
-                reinvest={reinvest}
-                onSaved={onSaved}
-                onCancel={onCancel}
-              />
-            )}
-            {type === "other" && (
-              <AssetForm
-                key={formKey}
-                type="other"
-                reinvest={reinvest}
-                onSaved={onSaved}
-                onCancel={onCancel}
-              />
-            )}
-            {type === "mf" && mfTab === "sip" && (
-              <SipForm
-                key={`sip-${formKey}`}
-                onSaved={onSipSaved}
-                onCancel={onCancel}
-              />
-            )}
-            {type === "mf" && mfTab === "manual" && (
-              <AssetForm
-                key={formKey}
-                type="mf"
-                reinvest={reinvest}
-                onSaved={onSaved}
-                onCancel={onCancel}
-              />
-            )}
-          </CardContent>
-        </Card>
+        <FormStickyFooterProvider>
+          <Card className="min-w-0 overflow-visible px-5 py-4 md:overflow-hidden md:px-8 md:py-5">
+            <CardContent className="min-w-0 px-0">
+              {type === "mf" && mfTab === "cas" && (
+                <CasImport key={`cas-${formKey}`} onImported={onSaved} />
+              )}
+              {type === "fd" && (
+                <AssetForm
+                  key={formKey}
+                  type="fd"
+                  reinvest={reinvest}
+                  onSaved={onSaved}
+                  onCancel={onCancel}
+                />
+              )}
+              {type === "rd" && (
+                <AssetForm
+                  key={formKey}
+                  type="rd"
+                  reinvest={reinvest}
+                  onSaved={onSaved}
+                  onCancel={onCancel}
+                />
+              )}
+              {type === "stock" && (
+                <AssetForm
+                  key={formKey}
+                  type="stock"
+                  reinvest={reinvest}
+                  onSaved={onSaved}
+                  onCancel={onCancel}
+                />
+              )}
+              {type === "bond" && (
+                <AssetForm
+                  key={formKey}
+                  type="bond"
+                  reinvest={reinvest}
+                  onSaved={onSaved}
+                  onCancel={onCancel}
+                />
+              )}
+              {type === "gold" && (
+                <AssetForm
+                  key={formKey}
+                  type="gold"
+                  reinvest={reinvest}
+                  onSaved={onSaved}
+                  onCancel={onCancel}
+                />
+              )}
+              {type === "cash" && (
+                <AssetForm
+                  key={formKey}
+                  type="cash"
+                  reinvest={reinvest}
+                  onSaved={onSaved}
+                  onCancel={onCancel}
+                />
+              )}
+              {type === "pf" && (
+                <AssetForm
+                  key={formKey}
+                  type="pf"
+                  reinvest={reinvest}
+                  onSaved={onSaved}
+                  onCancel={onCancel}
+                />
+              )}
+              {type === "nps" && (
+                <AssetForm
+                  key={formKey}
+                  type="nps"
+                  reinvest={reinvest}
+                  onSaved={onSaved}
+                  onCancel={onCancel}
+                />
+              )}
+              {type === "other" && (
+                <AssetForm
+                  key={formKey}
+                  type="other"
+                  reinvest={reinvest}
+                  onSaved={onSaved}
+                  onCancel={onCancel}
+                />
+              )}
+              {type === "mf" && mfTab === "sip" && (
+                <SipForm
+                  key={`sip-${formKey}`}
+                  onSaved={onSipSaved}
+                  onCancel={onCancel}
+                />
+              )}
+              {type === "mf" && mfTab === "manual" && (
+                <AssetForm
+                  key={formKey}
+                  type="mf"
+                  reinvest={reinvest}
+                  onSaved={onSaved}
+                  onCancel={onCancel}
+                />
+              )}
+            </CardContent>
+          </Card>
+        </FormStickyFooterProvider>
       </div>
     </FormBusyContext.Provider>
   );
