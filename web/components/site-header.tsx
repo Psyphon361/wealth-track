@@ -1,7 +1,9 @@
 "use client";
 
 import { Fragment } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import { AddMenu } from "@/components/add-menu";
 import { AssetSwitcher } from "@/components/portfolio/asset-switcher";
 import {
@@ -19,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { UserMenu } from "@/components/user-menu";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { ASSET_SLUGS, getAssetEntry } from "@/lib/asset-catalog";
 import { activeAssetFromPath, isPortfolioGridPath } from "@/lib/portfolio-nav";
 import { ASSET_TYPE_LABELS, type AssetType } from "@/lib/types";
@@ -62,18 +65,26 @@ function getCrumbs(pathname: string, detailLabel: string | null): Crumb[] {
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const { state, isMobile } = useSidebar();
+  const isMobile = useIsMobile();
+  const { state } = useSidebar();
   const showSwitcher = (isMobile || state === "collapsed") && isPortfolioGridPath(pathname);
   const activeAsset = activeAssetFromPath(pathname);
   const detailLabel = useBreadcrumbLabelValue();
   const crumbs = getCrumbs(pathname, detailLabel);
+  const holdingDetailHref = pathname.startsWith("/portfolio/") && crumbs.length === 3 ? crumbs[1].href : undefined;
   return (
     <div className="@container sticky top-0 z-10 shrink-0">
       <header className="flex h-12 items-center gap-1 border-b bg-background/80 px-2 backdrop-blur sm:gap-2 sm:px-4 md:rounded-t-xl @4xl:grid @4xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @4xl:items-center @4xl:gap-3">
         <div className="flex min-w-0 items-center gap-1 sm:gap-2">
           <SidebarTrigger className="-ml-1 size-9 shrink-0 md:hidden" />
           <Separator orientation="vertical" className="shrink-0 data-vertical:h-4 data-vertical:self-center md:hidden" />
-          <Breadcrumb className="min-w-0">
+          {holdingDetailHref ? (
+            <Link href={holdingDetailHref} className="inline-flex min-w-0 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground md:hidden">
+              <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
+              <span className="truncate">{crumbs[1].label}</span>
+            </Link>
+          ) : null}
+          <Breadcrumb className={holdingDetailHref ? "min-w-0 hidden md:block" : "min-w-0"}>
             <BreadcrumbList className="flex-nowrap gap-1 sm:gap-1.5">
               {crumbs.map((crumb, i) => {
                 const last = i === crumbs.length - 1;

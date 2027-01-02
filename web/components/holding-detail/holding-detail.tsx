@@ -69,7 +69,7 @@ import { useHoldingDetail } from "./use-holding-detail";
 export function HoldingDetailSkeleton() {
   return (
     <div className="space-y-4">
-      <Skeleton className="h-4 w-32" />
+      <Skeleton className="h-4 w-32 hidden md:block" />
       <div className="flex items-center gap-3">
         <Skeleton className="size-9 rounded-lg" />
         <div className="space-y-1.5">
@@ -117,7 +117,7 @@ function TypedDetail<TRow extends HoldingRow>({
   const back = (
     <Link
       href={backHref}
-      className="inline-flex items-center gap-1 text-[13.5px] text-muted-foreground hover:text-foreground"
+      className={`${error ? "inline-flex" : "hidden md:inline-flex"} items-center gap-1 text-[13.5px] text-muted-foreground hover:text-foreground`}
     >
       <ArrowLeft className="size-3.5" aria-hidden />
       {ASSET_TYPE_LABELS[config.type]}
