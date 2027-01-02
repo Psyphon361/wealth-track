@@ -102,10 +102,10 @@ export function ReturnsGroupsCard({
                     onMouseEnter={() => setPicked(g.key)}
                     onFocus={() => setPicked(g.key)}
                     onClick={() => setPicked(g.key)}
-                    className={`grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_3.5rem] items-center gap-3 rounded-md px-1.5 py-1.5 text-left text-[13.5px] outline-none transition-[opacity,background-color] duration-150 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring ${dim(g.key)}`}
+                    className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_3.5rem] sm:gap-3 w-full rounded-md px-1.5 py-1.5 text-left text-[13.5px] outline-none transition-[opacity,background-color] duration-150 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring ${dim(g.key)}`}
                   >
-                    <span className="truncate">{g.label}</span>
-                    <span className="relative h-2.5" aria-hidden="true">
+                    <span className="min-w-0 wrap-anywhere sm:truncate">{g.label}</span>
+                    <span className="relative h-2.5 max-sm:col-span-2 max-sm:row-start-2" aria-hidden="true">
                       {b && (
                         <>
                           <span

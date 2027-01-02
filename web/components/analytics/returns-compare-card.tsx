@@ -44,17 +44,17 @@ export function ReturnsCompareCard({ benchmark }: { benchmark: ReturnsBenchmark 
                 <li
                   key={r.key}
                   onMouseEnter={() => setActive(r.key)}
-                  className={`grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_3.5rem] items-center gap-3 rounded-md px-1.5 py-1.5 text-[13.5px] transition-[opacity,background-color] duration-150 hover:bg-muted/40 ${dim(r.key)}`}
+                  className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_3.5rem] sm:gap-3 rounded-md px-1.5 py-1.5 text-[13.5px] transition-[opacity,background-color] duration-150 hover:bg-muted/40 ${dim(r.key)}`}
                 >
-                  <span className="min-w-0">
-                    <span className="block truncate">{r.label}</span>
+                  <span className="min-w-0 wrap-anywhere">
+                    <span className="block sm:truncate">{r.label}</span>
                     {r.note && (
-                      <span className="block truncate text-[11px] text-muted-foreground">
+                      <span className="block text-[11px] text-muted-foreground sm:truncate">
                         {r.note}
                       </span>
                     )}
                   </span>
-                  <span className="relative h-2.5" aria-hidden="true">
+                  <span className="relative h-2.5 max-sm:col-span-2 max-sm:row-start-2" aria-hidden="true">
                     {b && (
                       <>
                         <span

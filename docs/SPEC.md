@@ -1000,19 +1000,22 @@ Splits the change in net worth into new money and growth. Pure maths in `service
 - `months`: the last 12 calendar months, oldest first, each `month` (YYYY-MM), `start_value`, `end_value`, `new_money`, `growth`, `change`, by the same rules (start = last day of the previous month, end = last day of the month, today for the current month).
 ### Page (`/analytics`, sidebar "Analytics")
 
-- On mobile, the horizontal analytics tabs auto-scroll the selected tab into view and fade at the edges to indicate overflow.
+- Below `sm`, the analytics tabs use the concise labels Overview, Returns, Interest and Gains. On narrow screens the horizontal tabs auto-scroll the selected tab into view and fade at the edges to indicate overflow.
 - Top to bottom: the data-health strip, then Allocation beside Liquidity, Bank safety beside Coming up (two columns from `lg`, stacked below), then Concentration full width, then the footer line "Prices as of <newest `latest` date>" (right-aligned; hidden when there is none).
 - Data-health strip: an amber strip shown only when `at_cost` or `stale_balances` has items ("Some figures may be off: N valued at cost · N stale balances"); a Details toggle lists the items, each linking to its holding. `matured_open` is not shown there (already-matured lives on the Coming up card).
 - Allocation: donut (shared `components/charts/donut.tsx`, also used by the dashboard allocation card) with class rows that expand to asset types and holdings (links to the holding). An "Include retirement" switch swaps the view; off shows a line with the excluded retirement amount and percent. Fixed colour per class.
 - Liquidity: headline = instant + 1-3 days amount, subline "available within 3 days · N% of your portfolio", a segmented bar and bucket rows (zero buckets hidden).
 - Bank safety: headline in red when over the cover ("₹X over the ₹5L cover"), muted when only unknown cover, green when all covered; bank rows expand to their deposits (links).
 - Coming up: themed Select for the window (Next 30 / 90 / 180 days, Next 1 year; default 90 days), total, rows with a date block, type, rate, "~ approximate" and amount (links), and an expandable "N already matured" list. A matured row shows its amount and, until its payout is recorded, a "Not Settled" badge (§8b).
+- Below `sm`, Liquidity bucket hints appear on a second line, and holding or issuer names in Coming up and Concentration can wrap to two lines.
 - Hover is linked: hovering a donut slice, bar segment or legend row dims the others. No native controls.
 - States: skeleton while loading, API-sourced error with Retry, and an empty state ("No holdings yet" with an "Add a holding" button) when there are no active holdings. The page reloads after holding changes (`holdings-cache`).
 
 ### Returns (`GET /api/analytics/returns`)
 
 `routers/analytics_returns.py`; maths in `services/analytics_returns.py`, shapes in `schemas/analytics_returns.py`. Same active holdings and asset classes as the Overview, plus fully sold holdings (see Sales below). Returns `as_of`, `overall`, `by_class`, `by_type` (groups: `invested` = original cost, `current` = what is left today, `gain` = unrealised gain + realised gain, `return_pct`, `annualised`, `basis`, `since` = earliest cash flow, `holdings`), `best` and `worst`, `rates` and `excluded`. Money and percents are 2 dp.
+
+- Below `sm`, the Your returns and How you compare card rows show the wrapping label (including any comparison note) beside the right-aligned percentage, with a full-width return bar on the next line. From `sm`, the label, bar and percentage share one row.
 
 - Cash flows per holding: MF, the stored CAS transactions when their net units match the holding (basis `transactions`), else the invested amount on the purchase date (`purchase_date`); FD, bond, stock and gold, −invested on the start/purchase date and +current value today (`purchase_date`); RD, −instalment on each paid instalment date up to today and +current value today (`instalments`); Other, only with both an invested amount and an acquired date. A group's basis is `mixed` when its holdings differ. A group's XIRR runs over the concatenated flows of its holdings.
 - Interest paid out: a payout FD (interest paid out, valued at principal) also gets a positive flow for each interest payout on its payout date (the schedule `value_fd` uses for `interest_received`; a payout falling today joins today's flow). Only payout FDs report `interest_received`; bonds are valued by accrual, so they have no payout flows. Holding and group `gain` is the valuation `gain` (includes interest received), so it matches the Portfolio grid; the under-one-year return is gain / invested. The benchmark replay sells index units for these payouts like any other inflow before today.
@@ -1075,6 +1078,7 @@ Route in `routers/analytics_tax.py`; events in `services/cashflows.py`, shapes i
 
 - Response: `as_of`, `months` (`months` calendar months starting with the current one; empty months included; `month` "YYYY-MM", `interest`, `principal`, `items` sorted by date: `date`, `type` fd | rd | bond, `id`, `name`, `kind`, `interest`, `principal`), `totals` (`interest`, `principal`), `types` (the types that have items, in fd, rd, bond order). Any `months` other than 12 or 24 is 422 ("Choose 12 or 24 months.").
 - Web: "Money coming in" card on the Overview page (`components/analytics/inflows-card.tsx`), full width below the Bank safety | Coming up row, with its own fetch. Headline total with interest and principal; a column per month (interest in the gain colour, principal in the money colour); a tap or hover on a month lists its items. Themed Selects: Asset type ("All Types" or a type present in the period), Amount shown ("Interest + Principal" or "Interest Only"), Period ("Next 12 Months" or "Next 24 Months"). A planned sale is listed as "Planned sale (est.)" and counted as principal. 24 months use narrow columns with a label every other month.
+- Below `sm`, the Asset type and Period Selects share the first row, with the Amount shown Select spanning the full width of the second row.
 
 ### Capital gains (`GET /api/analytics/capital-gains?fy=<start year>`)
 
