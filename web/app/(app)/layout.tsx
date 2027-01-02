@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { BreadcrumbLabelProvider } from "@/components/breadcrumb-label";
+import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { SiteHeader } from "@/components/site-header";
 import { PrivacyProvider } from "@/components/privacy-provider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -21,9 +22,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             >
               <SiteHeader />
             </Suspense>
-            <div className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-3 py-6 md:px-4">
+            <div className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-3 pt-6 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:px-4 md:py-6">
               {children}
             </div>
+            <Suspense>
+              <MobileBottomNav />
+            </Suspense>
           </PrivacyProvider>
         </SidebarInset>
       </BreadcrumbLabelProvider>

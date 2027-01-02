@@ -63,13 +63,26 @@ export function AddMenu() {
   useEffect(() => {
     if (hidden) return;
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key.toLowerCase() !== "n" || shouldIgnoreKey(e)) return;
+      if (e.key.toLowerCase() !== "n" || !window.matchMedia("(min-width: 768px)").matches || shouldIgnoreKey(e)) return;
       e.preventDefault();
       setOpen(true);
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [hidden]);
+
+  useEffect(() => {
+    if (!open) return;
+    const mq = window.matchMedia("(min-width: 768px)");
+    function onChange(e: MediaQueryListEvent) {
+      if (!e.matches) setOpen(false);
+    }
+    mq.addEventListener("change", onChange);
+    // The viewport may have narrowed before the listener was registered.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!mq.matches) setOpen(false);
+    return () => mq.removeEventListener("change", onChange);
+  }, [open]);
 
   if (hidden) return null;
 
@@ -93,7 +106,7 @@ export function AddMenu() {
             <DropdownMenuTrigger
               render={
                 <Button
-                  className="h-9 w-9 px-0 sm:w-auto sm:px-3 md:h-8 md:px-2.5"
+                  className="hidden md:inline-flex md:h-8 md:px-2.5"
                   aria-label="Add asset"
                   aria-keyshortcuts="n"
                 />

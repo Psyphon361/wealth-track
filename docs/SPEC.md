@@ -435,7 +435,8 @@ Reference checks: FD 100000 @ 7% quarterly, start 2025-10-24, 1y, on 2026-10-24 
 - Inputs: money/quantity/units use Indian digit grouping while typing (`components/forms/number-format.ts`); dates via themed DateField (Popover + Calendar, Monday first, month/year custom dropdowns, days outside allowed range disabled); payout FDs relabel Compounding → "Payout frequency" without Simple. Select menus open below their trigger, not over it.
 - Toasts (sonner, themed): title = API `message`, description = API `description`.
 - Theme: dark only, zinc palette, emerald primary, Geist Sans/Mono, root font-size 110%, sidebar 13.5rem.
-- Below `md`, top-bar controls (sidebar, search, privacy, Add, account menu and portfolio asset switcher) have uniform `h-9` / 39.6px touch-target heights.
+- Below `md`, top-bar controls (sidebar, search, privacy, account menu and portfolio asset switcher) have uniform `h-9` / 39.6px touch-target heights.
+- Below `md`, the signed-in app has a pinned bottom navigation bar with Dashboard, Portfolio, Analytics and + Add (links to `/add`). The + Add menu and its N shortcut are desktop-only.
 
 ### Landing page
 
