@@ -22,7 +22,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { state, toggleSidebar } = useSidebar();
+  const { state, isMobile, setOpenMobile, toggleSidebar } = useSidebar();
+  const closeMobile = () => {
+    if (isMobile) setOpenMobile(false);
+  };
   const collapsed = state === "collapsed";
   return (
     <TooltipProvider delay={150}>
@@ -30,7 +33,7 @@ export function AppSidebar() {
         <SidebarHeader>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton size="lg" tooltip="Wealth Tracker" className="[&_svg]:size-8 group-data-[collapsible=icon]:h-12!" render={<Link href="/dashboard" />}>
+              <SidebarMenuButton size="lg" tooltip="Wealth Tracker" className="[&_svg]:size-8 group-data-[collapsible=icon]:h-12!" render={<Link href="/dashboard" onClick={closeMobile} />}>
                 <BrandLogo className="size-8 shrink-0" />
                 <span className="truncate text-[13.5px] font-semibold">Wealth Tracker</span>
               </SidebarMenuButton>
@@ -46,7 +49,7 @@ export function AppSidebar() {
                     isActive={pathname.startsWith("/dashboard")}
                     tooltip="Dashboard"
                     className="text-[13.5px]"
-                    render={<Link href="/dashboard" />}
+                    render={<Link href="/dashboard" onClick={closeMobile} />}
                   >
                     <LayoutDashboard />
                     <span>Dashboard</span>
@@ -58,7 +61,7 @@ export function AppSidebar() {
                     isActive={pathname.startsWith("/analytics")}
                     tooltip="Analytics"
                     className="text-[13.5px]"
-                    render={<Link href="/analytics" />}
+                    render={<Link href="/analytics" onClick={closeMobile} />}
                   >
                     <ChartPie />
                     <span>Analytics</span>
@@ -87,7 +90,7 @@ export function AppSidebar() {
                 isActive={pathname.startsWith("/deleted")}
                 tooltip="Recently deleted"
                 className="text-[13.5px] text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:bg-destructive/10 focus-visible:text-destructive data-active:bg-destructive/10 data-active:text-destructive [&>svg]:text-destructive/70 hover:[&>svg]:text-destructive focus-visible:[&>svg]:text-destructive data-active:[&>svg]:text-destructive"
-                render={<Link href="/deleted" />}
+                render={<Link href="/deleted" onClick={closeMobile} />}
               >
                 <Trash2 />
                 <span>Recently deleted</span>
