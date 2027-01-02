@@ -1,10 +1,11 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { ReactTable, Row } from "@tanstack/react-table";
-import { Loader2 } from "lucide-react";
+import { Loader2, TriangleAlert } from "lucide-react";
 import { StalePill } from "@/components/portfolio/stale-pill";
+import { UpdateValueDialog } from "@/components/portfolio/update-value-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,6 +17,7 @@ import {
 } from "@/lib/closed";
 import { formatDate, formatINR, formatPct, formatSignedINR } from "@/lib/format";
 import type { AssetType, CashItem, HoldingRow, OtherItem } from "@/lib/types";
+import { canUpdateValue } from "@/lib/update-value";
 import { cn } from "@/lib/utils";
 import { GainCell, gainTone } from "./gain-cell";
 import type { GridConfig, GridFeatures } from "./types";
@@ -102,6 +104,8 @@ export function MobileHoldingCards<TRow extends HoldingRow>({
   addAction: ReactNode;
   onReset: () => void;
 }) {
+  const [updating, setUpdating] = useState<{ row: TRow; name: string } | null>(null);
+  const type = config.type;
   if (showSkeleton) return <MobileCardsSkeleton />;
   if (rows.length === 0) {
     return (
@@ -135,6 +139,7 @@ export function MobileHoldingCards<TRow extends HoldingRow>({
     <div className="space-y-2">
       {rows.map((tableRow) => {
         const row = tableRow.original;
+        const name = config.rowName(row);
         const pending = pendingIds.has(row.id);
         const actionsCell = tableRow.getAllCells().find((cell) => cell.column.id === "actions");
         const received = closedTab ? receivedAmount(row) : row.current_value;
@@ -148,21 +153,37 @@ export function MobileHoldingCards<TRow extends HoldingRow>({
             inert={pending || undefined}
             className={cn(
               cardClass,
-              "relative transition-colors focus-within:ring-2 focus-within:ring-ring/50",
+              "relative transition-transform active:scale-[0.99] focus-within:ring-2 focus-within:ring-ring/50",
               pending && "pointer-events-none opacity-50",
             )}
           >
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <Link
-                  href={`/portfolio/${config.type}/${row.id}`}
+                  href={`/portfolio/${type}/${row.id}`}
                   className="font-medium wrap-anywhere after:absolute after:inset-0 focus-visible:outline-none"
                 >
-                  {config.rowName(row)}
+                  {name}
                 </Link>
                 <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-muted-foreground wrap-anywhere">
                   {config.detail.subtitle(row)}
-                  {"stale" in row && row.stale ? <StalePill /> : null}
+                  {"stale" in row && row.stale ? (
+                    canUpdateValue(type, row) ? (
+                      <button
+                        type="button"
+                        aria-label={`Update ${name}`}
+                        onClick={() => setUpdating({ row, name })}
+                        className="relative z-10 -my-1.5 inline-flex min-h-10 items-center rounded-full transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300 hover:bg-amber-500/20">
+                          <TriangleAlert className="size-3" aria-hidden />
+                          Update
+                        </span>
+                      </button>
+                    ) : (
+                      <StalePill />
+                    )
+                  ) : null}
                 </div>
                 {status ? (
                   <Badge
@@ -210,12 +231,20 @@ export function MobileHoldingCards<TRow extends HoldingRow>({
                   </span>
                 </>
               ) : (
-                <ActiveFigures row={row} type={config.type} />
+                <ActiveFigures row={row} type={type} />
               )}
             </div>
           </div>
         );
       })}
+      {updating && (
+        <UpdateValueDialog
+          type={type}
+          row={updating.row}
+          name={updating.name}
+          onClose={() => setUpdating(null)}
+        />
+      )}
     </div>
   );
 }

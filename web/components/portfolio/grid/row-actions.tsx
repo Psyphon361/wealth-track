@@ -133,7 +133,7 @@ export function RowActions({
           aria-label={`View ${name}`}
           className={cn(
             buttonVariants({ variant: "ghost", size: "icon-xs" }),
-            "text-muted-foreground",
+            "size-10 text-muted-foreground active:scale-95 md:size-6",
           )}
         >
           <Eye />
@@ -149,7 +149,7 @@ export function RowActions({
               size="icon-xs"
               disabled
               aria-label={`View ${name}`}
-              className="text-muted-foreground"
+              className="size-10 text-muted-foreground active:scale-95 md:size-6"
             >
               <Eye />
             </Button>
@@ -165,7 +165,7 @@ export function RowActions({
               variant="ghost"
               size="icon-xs"
               aria-label={`More actions for ${name}`}
-              className="text-muted-foreground"
+              className="size-10 text-muted-foreground active:scale-95 md:size-6"
             />
           }
         >

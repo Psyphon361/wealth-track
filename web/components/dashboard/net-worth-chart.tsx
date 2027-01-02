@@ -160,7 +160,7 @@ export function NetWorthChart({ data }: { data: DashboardResponse }) {
 
   return (
     <Card size="sm" className="px-4" aria-busy={loading}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
         <p className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
           Net worth
         </p>
@@ -168,6 +168,7 @@ export function NetWorthChart({ data }: { data: DashboardResponse }) {
           <Button
             variant="ghost"
             size="icon-sm"
+            className="size-10 active:scale-95 md:size-7"
             aria-label="View full screen"
             onClick={() => setFullScreen(true)}
           >
@@ -200,7 +201,7 @@ export function NetWorthChart({ data }: { data: DashboardResponse }) {
           showCloseButton={false}
           className="flex h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-3 rounded-2xl border border-border p-5 shadow-2xl ring-0 sm:max-w-none md:h-[85dvh] md:w-[85vw] md:max-w-none md:p-6"
         >
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <DialogTitle className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
               Net worth
             </DialogTitle>
@@ -260,7 +261,7 @@ function RangeToggle({
       aria-label="Range"
     >
       {RANGES.map((r) => (
-        <ToggleGroupItem key={r.value} value={r.value} className="text-xs">
+        <ToggleGroupItem key={r.value} value={r.value} className="h-10 min-w-10 text-xs md:h-7 md:min-w-7">
           {r.label}
           {loading && r.value === range && (
             <Loader2 className="size-3 animate-spin" />

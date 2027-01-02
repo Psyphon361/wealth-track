@@ -32,6 +32,7 @@ export function Pagination<TRow extends RowData>({
             type="button"
             variant="outline"
             size="icon-sm"
+            className="size-10 active:scale-95 md:size-7"
             aria-label="First page"
             disabled={atStart}
             onClick={() => table.setPageIndex(0)}
@@ -42,6 +43,7 @@ export function Pagination<TRow extends RowData>({
             type="button"
             variant="outline"
             size="icon-sm"
+            className="size-10 active:scale-95 md:size-7"
             aria-label="Previous page"
             disabled={atStart}
             onClick={() => table.setPageIndex(pageIndex - 1)}
@@ -52,6 +54,7 @@ export function Pagination<TRow extends RowData>({
             type="button"
             variant="outline"
             size="icon-sm"
+            className="size-10 active:scale-95 md:size-7"
             aria-label="Next page"
             disabled={atEnd}
             onClick={() => table.setPageIndex(pageIndex + 1)}
@@ -62,6 +65,7 @@ export function Pagination<TRow extends RowData>({
             type="button"
             variant="outline"
             size="icon-sm"
+            className="size-10 active:scale-95 md:size-7"
             aria-label="Last page"
             disabled={atEnd}
             onClick={() => table.setPageIndex(pageCount - 1)}
